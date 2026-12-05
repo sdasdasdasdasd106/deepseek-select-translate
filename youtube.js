@@ -163,10 +163,29 @@
 
     /** 让 YouTube 加载字幕：字幕按钮没开就点一下（播放器加载字幕时 yt-hook.js 会截下来） */
     let captionTimer = null;
+    /** 通过 yt-hook.js 读播放器数据：{ videoId, tracks: [{ lang, kind }] }；读不到返回 null（事件是同步分发的） */
+    function captionInfo() {
+      let info = null;
+      const h = (e) => {
+        try {
+          info = JSON.parse(e.detail);
+        } catch {}
+      };
+      document.addEventListener("dst-yt-info", h);
+      document.dispatchEvent(new Event("dst-yt-query"));
+      document.removeEventListener("dst-yt-info", h);
+      return info;
+    }
     function ensureCaptions(attempt = 0) {
       clearTimeout(captionTimer);
       if (!state.on) return;
       if (state.track && state.track.videoId === currentVideoId()) return;
+      // 新版播放器在没有字幕的视频上不会把字幕按钮变灰，要看播放器数据里有没有字幕轨道
+      const info = captionInfo();
+      if (info && info.videoId === currentVideoId() && !info.tracks.length) {
+        note("这个视频没有字幕，无法翻译", 4000);
+        return;
+      }
       const cc = ccButton();
       const unavailable = cc && (cc.getAttribute("aria-disabled") === "true" || getComputedStyle(cc).display === "none");
       if (!cc || unavailable) {

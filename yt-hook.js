@@ -24,6 +24,18 @@
   document.addEventListener("dst-yt-replay", () => {
     for (const item of recent) document.dispatchEvent(new CustomEvent("dst-yt-timedtext", { detail: JSON.stringify(item) }));
   });
+  // 扩展问「这个视频有没有字幕」：从播放器数据里读字幕轨道列表（扩展脚本自己读不到网页里的变量）
+  document.addEventListener("dst-yt-query", () => {
+    let info = null;
+    try {
+      const pr = document.querySelector("#movie_player")?.getPlayerResponse?.();
+      if (pr?.videoDetails?.videoId) {
+        const tracks = pr.captions?.playerCaptionsTracklistRenderer?.captionTracks || [];
+        info = { videoId: pr.videoDetails.videoId, tracks: tracks.map((t) => ({ lang: t.languageCode, kind: t.kind || "" })) };
+      }
+    } catch {}
+    document.dispatchEvent(new CustomEvent("dst-yt-info", { detail: JSON.stringify(info) }));
+  });
 
   const open = XMLHttpRequest.prototype.open;
   const send = XMLHttpRequest.prototype.send;

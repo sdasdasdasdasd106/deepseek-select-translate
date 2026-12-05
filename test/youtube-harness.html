@@ -98,6 +98,11 @@
       clearInterval(timer);
       video.dispatchEvent(new Event("pause"));
     };
+    // 假播放器数据：网址带 &nocaps 时模拟没有字幕的视频（新版 YouTube 的字幕按钮这时并不会变灰）
+    document.querySelector("#movie_player").getPlayerResponse = () => ({
+      videoDetails: { videoId: new URLSearchParams(location.search).get("v") },
+      ...(location.search.includes("nocaps") ? {} : { captions: { playerCaptionsTracklistRenderer: { captionTracks: [{ languageCode: "en", kind: "asr" }] } } }),
+    });
     // 假字幕按钮：打开时像 YouTube 一样请求字幕，并显示原生字幕
     const cc = document.querySelector(".ytp-subtitles-button");
     cc.addEventListener("click", () => {

@@ -16,12 +16,21 @@
     const listeners = [];
     window.chrome = {
       storage: {
-        sync: { get: (defaults, cb) => cb({ ...defaults, ...(window.__sync || {}) }) },
-        local: { get: (defaults, cb) => cb({ ...defaults }) },
+        sync: {
+          get: (defaults, cb) => cb({ ...defaults, ...(window.__sync || {}) }),
+          set: (obj) => {
+            window.__sync = { ...(window.__sync || {}), ...obj };
+            listeners.forEach((fn) => fn(Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, { newValue: v }])), "sync"));
+          },
+        },
+        local: {
+          get: (defaults, cb) => cb({ ...defaults, ...(window.__local || {}) }),
+          set: (obj) => (window.__local = { ...(window.__local || {}), ...obj }),
+        },
         onChanged: { addListener: (fn) => listeners.push(fn) },
       },
       runtime: {
-        sendMessage: () => {},
+        sendMessage: (m) => window.__requests.push({ sendMessage: m }),
         onMessage: { addListener: (fn) => (window.__pageMsg = (m) => new Promise((r) => fn(m, {}, r))) },
         connect: () => {
           const msgL = [];

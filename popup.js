@@ -32,7 +32,7 @@ async function init() {
   $("costMonth").textContent = formatYuan(sumRange(usage, dayKey(new Date(now.getFullYear(), now.getMonth(), 1)), today).cost);
 
   // 开关和下拉框：改动立即写入，网页上马上生效
-  for (const key of ["selectionEnabled", "inputEnabled"]) {
+  for (const key of ["selectionEnabled", "inputEnabled", "ballEnabled"]) {
     $(key).checked = s[key];
     $(key).addEventListener("change", () => chrome.storage.sync.set({ [key]: $(key).checked }));
   }
@@ -85,6 +85,7 @@ async function initPage() {
   // 「总是翻译这个网站」：写进设置里的自动翻译列表
   const host = state.host.replace(/^www\./, "");
   if (!host) return;
+  initBallHidden(host);
   $("autoRow").hidden = false;
   $("pageHost").textContent = host;
   const { pageAutoSites = "" } = await chrome.storage.sync.get({ pageAutoSites: "" });
@@ -100,6 +101,20 @@ async function initPage() {
       const st = await sendToPage(tab, { type: "page:state" });
       if (st && !st.active) renderPageState(await sendToPage(tab, { type: "page:toggle" }));
     }
+  });
+}
+
+/** 悬浮球在这个网站被隐藏了：给一个恢复入口 */
+async function initBallHidden(host) {
+  const split = (str) => str.split(/[\s,]+/).map((h) => h.toLowerCase().replace(/^www\./, "")).filter(Boolean);
+  const { ballHiddenSites = "" } = await chrome.storage.sync.get({ ballHiddenSites: "" });
+  if (!split(ballHiddenSites).includes(host)) return;
+  $("ballHiddenRow").hidden = false;
+  $("ballShowHere").addEventListener("click", async (e) => {
+    e.preventDefault();
+    const { ballHiddenSites: cur = "" } = await chrome.storage.sync.get({ ballHiddenSites: "" });
+    await chrome.storage.sync.set({ ballHiddenSites: split(cur).filter((h) => h !== host).join("\n") });
+    $("ballHiddenRow").hidden = true;
   });
 }
 

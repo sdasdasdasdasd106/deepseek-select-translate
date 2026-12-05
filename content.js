@@ -21,6 +21,8 @@
     pageStyle: "plain",
     pageShortcut: true,
     pageAutoSites: "",
+    ballEnabled: true,
+    ballHiddenSites: "",
   };
   const LANG_LABELS = {
     "zh-CN": "简体中文", "zh-TW": "繁體中文", en: "English", ja: "日本語", ko: "한국어",
@@ -171,6 +173,52 @@
     .pill.error { color: var(--err); }
     .pill .spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; flex: none; }
     @keyframes spin { to { transform: rotate(360deg); } }
+    .ball-wrap { right: 0; width: 40px; height: 36px; user-select: none; -webkit-user-select: none; }
+    .ball {
+      position: relative; width: 40px; height: 36px; padding: 0 0 0 2px; border: 1px solid var(--line); border-right: 0;
+      border-radius: 18px 0 0 18px; background: var(--bg); color: var(--accent); box-shadow: 0 2px 10px rgba(0,0,0,.15);
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      font-family: inherit; font-size: 15px; font-weight: 700; line-height: 1; touch-action: none; opacity: .75; transform: translateX(10px);
+      transition: transform .15s, opacity .15s, background .15s, color .15s;
+    }
+    .ball-wrap:hover .ball, .ball-wrap.open .ball, .ball:focus-visible, .ball.busy, .ball.dragging { transform: none; opacity: 1; }
+    .ball:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .ball.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .ball.dragging { cursor: grabbing; }
+    .ball .ring {
+      position: absolute; left: 5px; top: 2px; width: 30px; height: 30px; border-radius: 50%;
+      border: 2px solid transparent; border-top-color: currentColor; animation: spin .8s linear infinite; display: none;
+    }
+    .ball.busy .ring { display: block; }
+    .ball-menu {
+      position: absolute; right: 48px; width: 212px; padding: 6px; display: flex; flex-direction: column; gap: 2px;
+      background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 10px;
+      box-shadow: 0 8px 28px rgba(0,0,0,.18); font-size: 13px;
+    }
+    .ball-menu[hidden] { display: none; }
+    .mi {
+      display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: transparent; color: var(--fg);
+      font: inherit; padding: 6px 8px; border-radius: 6px; cursor: pointer; text-align: left;
+    }
+    .mi:hover { background: var(--hover); }
+    .ball-status:empty { display: none; }
+    .mi.primary { background: var(--accent); color: #fff; justify-content: space-between; font-weight: 600; }
+    .mi.primary:hover { filter: brightness(1.08); }
+    .mi kbd { font: inherit; font-size: 11px; font-weight: 400; opacity: .85; }
+    .mi input { margin: 0; accent-color: var(--accent); flex: none; }
+    .mi .site { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mi .site b { font-weight: 600; }
+    .ball-status { color: var(--muted); font-size: 12px; padding: 2px 8px 0; }
+    .seg { display: flex; gap: 2px; padding: 2px; margin: 4px 0 2px; background: var(--hover); border-radius: 7px; }
+    .seg button {
+      flex: 1; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12px;
+      padding: 4px 0; border-radius: 5px; cursor: pointer;
+    }
+    .seg button.sel { background: var(--bg); color: var(--fg); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+    .sep { height: 1px; background: var(--line); margin: 4px 0; }
+    .foot { display: flex; gap: 2px; }
+    .foot .mi { justify-content: center; color: var(--muted); font-size: 12px; padding: 5px 4px; }
+    @media print { .ball-wrap { display: none !important; } }
     .root { --bg: #fff; --fg: #1f2328; --muted: #656d76; --line: #d8dee4; --hover: #f3f4f6; --accent: #4d6bfe; --err: #cf222e; }
     @media (prefers-color-scheme: dark) {
       .root { --bg: #1f2328; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --hover: #2d333b; --accent: #7d95ff; --err: #ff7b72; }
@@ -997,7 +1045,8 @@
     pillEl = null;
   }
   function updatePill() {
-    if (!page.active || page.stopped) return;
+    updateBall();
+    if (!page.active || page.stopped || ballEl) return; // 有悬浮球时进度显示在悬浮球上
     if (page.inflight || page.queue.length) {
       showPill(`网页翻译中 ${Math.min(page.done, page.total)}/${page.total}`, { spin: true });
     } else if (pillEl && !pillEl.classList.contains("error")) {
@@ -1052,7 +1101,7 @@
     });
     page.mo.observe(document.body, { childList: true, subtree: true, characterData: true });
     updatePill();
-    if (!page.total) showPill("网页翻译已开启，滚动时自动翻译");
+    if (!page.total && !ballEl) showPill("网页翻译已开启，滚动时自动翻译");
   }
 
   function restorePage() {
@@ -1072,13 +1121,17 @@
     page.queue = [];
     for (const b of page.blocks) resetBlock(b);
     page.blocks.clear();
-    showPill("已显示原文");
+    updateBall();
+    if (ballEl) hidePill();
+    else showPill("已显示原文");
   }
 
   const togglePage = () => (page.active ? restorePage() : startPage());
 
   // 设置变化：显示方式、样式立即生效；目标语言变了就重新翻译
   settingsListeners.push((changes) => {
+    if (changes.ballEnabled || changes.ballHiddenSites) syncBall();
+    if (ballMenu && !ballMenu.hidden && (changes.pageDisplay || changes.pageAutoSites)) renderMenu();
     if (!page.active) return;
     if (changes.pageTarget) {
       restorePage();
@@ -1105,14 +1158,9 @@
     });
 
     // 自动翻译的网站
-    const autoSites = () =>
-      settings.pageAutoSites
-        .split(/[\s,]+/)
-        .map((h) => h.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, ""))
-        .filter(Boolean);
     settingsReady.then(() => {
-      const host = location.hostname.toLowerCase();
-      if (autoSites().some((h) => host === h || host.endsWith("." + h))) startPage();
+      if (siteMatches(settings.pageAutoSites)) startPage();
+      syncBall();
     });
 
     // Alt/Option + A：翻译 / 还原当前网页
@@ -1127,5 +1175,294 @@
       },
       true
     );
+  }
+
+  // ───────────────────────── 悬浮球 ─────────────────────────
+  // 网页右侧的小按钮：点一下翻译 / 还原；鼠标移上去展开菜单；按住可以上下拖动换位置。
+
+  const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+  const SHORTCUT_LABEL = IS_MAC ? "⌥A" : "Alt+A";
+  const BALL_H = 36;
+
+  let ballWrap = null;
+  let ballEl = null;
+  let ballMenu = null;
+  let ballStatus = null;
+  let ballTop = 0.62; // 球心在视口高度上的比例，存在 chrome.storage.local
+  let menuOpenTimer = null;
+  let menuCloseTimer = null;
+  let justDragged = false;
+
+  /** 把「每行一个域名」的设置拆成列表（去掉协议、路径和 www.） */
+  const siteList = (str) =>
+    (str || "")
+      .split(/[\s,]+/)
+      .map((h) => h.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^www\./, ""))
+      .filter(Boolean);
+  const currentSite = () => location.hostname.toLowerCase().replace(/^www\./, "");
+  /** 当前网站是否在列表里（包括子域名） */
+  function siteMatches(str) {
+    const h = location.hostname.toLowerCase();
+    return siteList(str).some((s) => h === s || h.endsWith("." + s));
+  }
+  /** 把当前网站加进 / 移出某个域名列表设置 */
+  function setSiteInList(key, include) {
+    const site = currentSite();
+    const list = siteList(settings[key]).filter((s) => s !== site);
+    if (include) list.push(site);
+    settings[key] = list.join("\n");
+    try {
+      chrome.storage.sync.set({ [key]: settings[key] });
+    } catch {}
+  }
+
+  const ballWanted = () =>
+    IS_TOP && !!document.body && settings.ballEnabled && !siteMatches(settings.ballHiddenSites) && !document.fullscreenElement;
+
+  /** 按设置显示或移除悬浮球 */
+  function syncBall() {
+    if (!ballWanted()) {
+      ballWrap?.remove();
+      ballWrap = ballEl = ballMenu = ballStatus = null;
+      return;
+    }
+    if (!ballWrap || !ballWrap.isConnected || !root?.contains(ballWrap)) buildBall();
+    updateBall();
+  }
+
+  function placeBall() {
+    if (!ballWrap) return;
+    const max = window.innerHeight - BALL_H - 8;
+    const top = Math.min(Math.max(8, ballTop * window.innerHeight - BALL_H / 2), Math.max(8, max));
+    ballWrap.style.top = top + "px";
+  }
+
+  function buildBall() {
+    ballWrap = el("div", "layer ball-wrap");
+    ballMenu = el("div", "ball-menu");
+    ballMenu.hidden = true;
+    ballEl = el("button", "ball");
+    ballEl.type = "button";
+    ballEl.append(el("span", "ring"), el("span", "", "译"));
+    ballWrap.append(ballMenu, ballEl);
+    ui().appendChild(ballWrap);
+    placeBall();
+
+    // 点击：翻译 / 还原（键盘 Enter、空格也会触发 click）
+    ballEl.addEventListener("click", () => {
+      if (justDragged) return (justDragged = false);
+      togglePage();
+      if (!ballMenu.hidden) renderMenu();
+    });
+
+    // 上下拖动
+    let drag = null;
+    ballEl.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      drag = { y: e.clientY, top: ballWrap.offsetTop, moved: false };
+      try {
+        ballEl.setPointerCapture(e.pointerId);
+      } catch {}
+    });
+    ballEl.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      const dy = e.clientY - drag.y;
+      if (!drag.moved && Math.abs(dy) < 5) return;
+      drag.moved = true;
+      ballEl.classList.add("dragging");
+      closeMenu();
+      ballTop = (drag.top + dy + BALL_H / 2) / window.innerHeight;
+      placeBall();
+    });
+    const endDrag = () => {
+      if (!drag) return;
+      if (drag.moved) {
+        justDragged = true; // 松手时浏览器还会发一次 click，忽略它
+        setTimeout(() => (justDragged = false), 0);
+        ballTop = Math.min(Math.max(ballTop, 0), 1);
+        try {
+          chrome.storage.local.set({ ballTop });
+        } catch {}
+      }
+      drag = null;
+      ballEl.classList.remove("dragging");
+    };
+    ballEl.addEventListener("pointerup", endDrag);
+    ballEl.addEventListener("pointercancel", endDrag);
+
+    // 悬停展开菜单（稍微延迟，鼠标只是路过页面右边缘时不弹出）
+    ballWrap.addEventListener("mouseenter", () => {
+      clearTimeout(menuCloseTimer);
+      if (ballMenu.hidden) menuOpenTimer = setTimeout(openMenu, 200);
+    });
+    ballWrap.addEventListener("mouseleave", () => {
+      clearTimeout(menuOpenTimer);
+      menuCloseTimer = setTimeout(closeMenu, 300);
+    });
+    // 键盘：Tab 到悬浮球上也能打开菜单
+    ballWrap.addEventListener("focusin", () => {
+      clearTimeout(menuCloseTimer);
+      openMenu();
+    });
+    ballWrap.addEventListener("focusout", (e) => {
+      if (!ballWrap.contains(e.relatedTarget)) menuCloseTimer = setTimeout(closeMenu, 150);
+    });
+    ballWrap.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeMenu();
+        ballEl.blur();
+      }
+    });
+  }
+
+  function openMenu() {
+    if (!ballMenu || ballEl.classList.contains("dragging")) return;
+    renderMenu();
+    ballMenu.hidden = false;
+    ballWrap.classList.add("open");
+    // 菜单与球竖直居中，但不超出视口
+    const h = ballMenu.offsetHeight;
+    const wrapTop = ballWrap.offsetTop;
+    const want = wrapTop + BALL_H / 2 - h / 2;
+    const top = Math.min(Math.max(8, want), window.innerHeight - h - 8);
+    ballMenu.style.top = top - wrapTop + "px";
+  }
+
+  function closeMenu() {
+    clearTimeout(menuOpenTimer);
+    if (!ballMenu) return;
+    ballMenu.hidden = true;
+    ballWrap.classList.remove("open");
+  }
+
+  function menuItem(cls, label, onClick) {
+    const b = el("button", cls, label);
+    b.type = "button";
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
+  function renderMenu() {
+    if (!ballMenu) return;
+    ballMenu.textContent = "";
+
+    const main = menuItem("mi primary", "", () => {
+      togglePage();
+      renderMenu();
+    });
+    main.append(el("span", "", page.active ? "显示原文" : "翻译此页"), el("kbd", "", SHORTCUT_LABEL));
+    ballStatus = el("div", "ball-status");
+    ballMenu.append(main, ballStatus);
+    updateBall();
+
+    // 双语 / 只看译文
+    const seg = el("div", "seg");
+    for (const [value, label] of [["bilingual", "双语对照"], ["translationOnly", "只看译文"]]) {
+      const b = menuItem(settings.pageDisplay === value ? "sel" : "", label, () => {
+        if (settings.pageDisplay === value) return;
+        settings.pageDisplay = value;
+        try {
+          chrome.storage.sync.set({ pageDisplay: value });
+        } catch {}
+        renderMenu();
+      });
+      b.setAttribute("aria-pressed", String(settings.pageDisplay === value));
+      seg.append(b);
+    }
+    ballMenu.append(seg);
+
+    // 总是翻译这个网站
+    const site = currentSite();
+    if (site) {
+      const row = el("label", "mi");
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = siteMatches(settings.pageAutoSites);
+      cb.addEventListener("change", () => {
+        setSiteInList("pageAutoSites", cb.checked);
+        if (cb.checked && !page.active) togglePage(); // 勾上时顺便翻译当前页
+        renderMenu();
+      });
+      const text = el("span", "site", "总是翻译 ");
+      text.append(el("b", "", site));
+      text.title = site;
+      row.append(cb, text);
+      ballMenu.append(row);
+    }
+
+    ballMenu.append(
+      el("div", "sep"),
+      menuItem("mi", "设置", () => {
+        closeMenu();
+        openOptions();
+      })
+    );
+
+    const foot = el("div", "foot");
+    if (site) {
+      foot.append(
+        menuItem("mi", "在此网站隐藏", () => {
+          setSiteInList("ballHiddenSites", true);
+          syncBall();
+          showPill("悬浮球已在这个网站隐藏，可以在快捷面板里恢复");
+        })
+      );
+    }
+    foot.append(
+      menuItem("mi", "全部隐藏", () => {
+        settings.ballEnabled = false;
+        try {
+          chrome.storage.sync.set({ ballEnabled: false });
+        } catch {}
+        syncBall();
+        showPill("悬浮球已隐藏，可以在快捷面板里重新打开");
+      })
+    );
+    ballMenu.append(foot);
+  }
+
+  /** 按网页翻译的状态更新悬浮球：已翻译时高亮，翻译中转圈 */
+  function updateBall() {
+    if (!ballEl) return;
+    const busy = page.active && !page.stopped && (page.inflight > 0 || page.queue.length > 0);
+    ballEl.classList.toggle("on", page.active);
+    ballEl.classList.toggle("busy", busy);
+    let status = "";
+    if (page.active) {
+      if (page.stopped) status = "翻译已停止，请看右下角的提示";
+      else if (busy) status = `翻译中 ${Math.min(page.done, page.total)}/${page.total} 段`;
+      else {
+        let ok = 0;
+        let failed = 0;
+        for (const b of page.blocks) {
+          const st = page.records.get(b)?.state;
+          if (st === "done") ok++;
+          else if (st === "failed") failed++;
+        }
+        status = ok || failed ? `已翻译 ${ok} 段${failed ? ` · ${failed} 段失败可点击重试` : ""}` : "滚动时自动翻译";
+      }
+    }
+    const label = (page.active ? "显示原文" : "翻译此页") + `（${SHORTCUT_LABEL}）`;
+    ballEl.title = status ? `${label}\n${status}` : label;
+    ballEl.setAttribute("aria-label", label);
+    if (ballStatus) {
+      ballStatus.textContent = status;
+      ballStatus.hidden = !status;
+    }
+  }
+
+  if (IS_TOP) {
+    try {
+      chrome.storage.local.get({ ballTop }, (s) => {
+        if (typeof s?.ballTop === "number") ballTop = s.ballTop;
+        placeBall();
+      });
+    } catch {}
+    window.addEventListener("resize", placeBall);
+    document.addEventListener("fullscreenchange", syncBall); // 全屏看视频时藏起来
+    // 少数网站会整个替换 <html> 下的节点，把悬浮球弄丢，定期检查一下
+    setInterval(() => {
+      if (ballWanted() && !ballWrap?.isConnected) syncBall();
+    }, 3000);
   }
 })();

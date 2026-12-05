@@ -218,6 +218,16 @@
           <small>显示方式和样式改了立即生效，不用重新翻译。本来就是目标语言的段落、代码块、按钮和输入框不会翻译。</small>
         </div>
         <div class="panel">
+          <h2>悬浮球</h2>
+          <label class="check"><input id="ballEnabled" type="checkbox" /> 在网页右侧显示悬浮球</label>
+          <small>点一下翻译 / 显示原文；鼠标移上去展开菜单（双语或只看译文、总是翻译这个网站、设置）；按住可以上下拖动。</small>
+          <label class="field">
+            <span>不显示悬浮球的网站</span>
+            <textarea id="ballHiddenSites" rows="3" spellcheck="false" placeholder="每行一个域名，例如：&#10;youtube.com"></textarea>
+          </label>
+          <small>在悬浮球菜单里点「在此网站隐藏」会自动加到这里；删掉那一行就恢复显示。</small>
+        </div>
+        <div class="panel">
           <h2>总是自动翻译的网站</h2>
           <textarea id="pageAutoSites" rows="5" spellcheck="false" aria-label="自动翻译的网站" placeholder="每行一个域名，例如：&#10;nytimes.com&#10;developer.mozilla.org"></textarea>
           <small>打开这些网站（包括它们的子域名）时自动开始翻译。也可以在工具栏快捷面板里勾选「总是翻译这个网站」。</small>

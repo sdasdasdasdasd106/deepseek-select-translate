@@ -146,5 +146,55 @@
     return { ...info, segments };
   }
 
-  globalThis.DSTSubtitles = { trackInfo, parseTokens, buildSegments, segmentAt, parseTrack, joinText };
+  // ── 视频自带的目标语言字幕 ──
+  const HANS = ["zh-cn", "zh-hans", "zh-sg", "zh-hans-cn"];
+  const HANT = ["zh-tw", "zh-hant", "zh-hk", "zh-mo", "zh-hant-tw", "zh-hant-hk"];
+
+  /**
+   * 从播放器的字幕列表 [{ lang, kind }] 里挑出可以直接用的目标语言字幕，按优先级返回语言代码。
+   * 只要人工字幕（kind 不是 asr）。中文分简繁：只标「zh」的字幕简繁都有可能，排在最后，下载后再看字形。
+   */
+  function officialCandidates(tracks, target, sourceLang = "") {
+    const to = (target || "").toLowerCase();
+    const src = (sourceLang || "").toLowerCase();
+    const langs = [...new Set((tracks || []).filter((t) => t && t.kind !== "asr" && t.lang).map((t) => t.lang))].filter((l) => l.toLowerCase() !== src);
+    const rank = (l) => {
+      const x = l.toLowerCase();
+      if (to.startsWith("zh")) {
+        const want = to === "zh-tw" || to === "zh-hk" || to.includes("hant") ? HANT : HANS;
+        const i = want.indexOf(x);
+        if (i >= 0) return i;
+        return x === "zh" ? 50 : -1;
+      }
+      if (x === to) return 0;
+      return x.split("-")[0] === to.split("-")[0] ? 10 : -1;
+    };
+    return langs
+      .map((l) => [l, rank(l)])
+      .filter(([, r]) => r >= 0)
+      .sort((a, b) => a[1] - b[1])
+      .map(([l]) => l);
+  }
+
+  // 只在一种字形里出现的常用字，用来分辨简体和繁体
+  const TRAD_ONLY = "們個這來說時會為對後過還種開關於與從點現動實問題應讓長頭電話語號機東車門間學經網體處當無進樣認讀寫聽買賣錢變邊運遠選";
+  const SIMP_ONLY = "们个这来说时会为对后过还种开关于与从点现动实问题应让长头电话语号机东车门间学经网体处当无进样认读写听买卖钱变边运远选";
+  /** 判断中文是简体（hans）还是繁体（hant），看不出来返回 "" */
+  function chineseScript(text) {
+    let t = 0;
+    let s = 0;
+    for (const ch of text || "") {
+      if (TRAD_ONLY.includes(ch)) t++;
+      else if (SIMP_ONLY.includes(ch)) s++;
+    }
+    if (t + s < 5) return "";
+    return t > s * 2 ? "hant" : s > t * 2 ? "hans" : "";
+  }
+
+  /** 自带字幕直接按原来的每一条显示（不合并），用于和原文分别按时间对齐 */
+  function parseLines(text) {
+    return parseTokens(text, false).filter((l) => /\p{L}/u.test(l.text));
+  }
+
+  globalThis.DSTSubtitles = { trackInfo, parseTokens, buildSegments, segmentAt, parseTrack, joinText, officialCandidates, chineseScript, parseLines };
 })();

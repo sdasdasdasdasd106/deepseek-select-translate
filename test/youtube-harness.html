@@ -3,7 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <title>Demo video - YouTube</title>
-  <!-- 用法：打开 youtube-harness.html?v=abc（模拟 YouTube 观看页，播放器、字幕按钮和字幕请求都是假的） -->
+  <!-- 用法：打开 youtube-harness.html?v=abc（加 &zh 模拟带官方中文字幕，加 &nocaps 模拟没有字幕；模拟 YouTube 观看页，播放器、字幕按钮和字幕请求都是假的） -->
+  <script>
+    // 静态服务器不看网址参数：请求中文字幕时换成 timedtext-zh 文件（yt-hook.js 加载前替换，它保存的原始 fetch 就是这个）
+    const realFetch = window.fetch;
+    window.fetch = (u, o) => realFetch(String(u).includes("lang=zh-CN") ? new URL("api/timedtext-zh", location.href).href : u, o);
+  </script>
   <script src="../yt-hook.js"></script>
   <style>
     body { font: 14px sans-serif; margin: 20px; background: #0f0f0f; color: #eee; }
@@ -98,10 +103,13 @@
       clearInterval(timer);
       video.dispatchEvent(new Event("pause"));
     };
-    // 假播放器数据：网址带 &nocaps 时模拟没有字幕的视频（新版 YouTube 的字幕按钮这时并不会变灰）
+    // 假播放器数据：网址带 &nocaps 时模拟没有字幕的视频（新版 YouTube 的字幕按钮这时并不会变灰），
+    // 带 &zh 时模拟视频自带官方简体中文字幕
+    const captionTracks = [{ languageCode: "en", kind: "asr" }];
+    if (location.search.includes("zh")) captionTracks.push({ languageCode: "zh-CN" });
     document.querySelector("#movie_player").getPlayerResponse = () => ({
       videoDetails: { videoId: new URLSearchParams(location.search).get("v") },
-      ...(location.search.includes("nocaps") ? {} : { captions: { playerCaptionsTracklistRenderer: { captionTracks: [{ languageCode: "en", kind: "asr" }] } } }),
+      ...(location.search.includes("nocaps") ? {} : { captions: { playerCaptionsTracklistRenderer: { captionTracks } } }),
     });
     // 假字幕按钮：打开时像 YouTube 一样请求字幕，并显示原生字幕
     const cc = document.querySelector(".ytp-subtitles-button");

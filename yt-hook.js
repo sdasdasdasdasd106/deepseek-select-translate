@@ -36,6 +36,27 @@
     } catch {}
     document.dispatchEvent(new CustomEvent("dst-yt-info", { detail: JSON.stringify(info) }));
   });
+  // 扩展要视频自带的另一种语言字幕：拿播放器刚才请求字幕的地址（带有 YouTube 要求的验证参数），只换语言再请求一次。
+  // 用原始的 fetch，免得被当成播放器正在显示的字幕。
+  document.addEventListener("dst-yt-fetch", (e) => {
+    let req;
+    try {
+      req = JSON.parse(e.detail);
+    } catch {
+      return;
+    }
+    const reply = (text, error = "") =>
+      document.dispatchEvent(new CustomEvent("dst-yt-official", { detail: JSON.stringify({ videoId: req.videoId, lang: req.lang, text, error }) }));
+    const base = [...recent].reverse().find((it) => new URL(it.url).searchParams.get("v") === req.videoId);
+    if (!base) return reply("", "no-base");
+    const u = new URL(base.url);
+    u.searchParams.set("lang", req.lang);
+    for (const k of ["kind", "tlang", "name"]) u.searchParams.delete(k);
+    fetch0(u.href, { credentials: "include" })
+      .then((r) => (r.ok ? r.text() : Promise.reject(new Error("HTTP " + r.status))))
+      .then((text) => reply(text))
+      .catch((err) => reply("", String(err?.message || err)));
+  });
 
   const open = XMLHttpRequest.prototype.open;
   const send = XMLHttpRequest.prototype.send;

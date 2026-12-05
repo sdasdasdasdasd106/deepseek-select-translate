@@ -60,4 +60,38 @@ assert.match(msgs[0].content, /自动生成的字幕/);
 assert.equal(msgs[1].content, "<t1>hello there</t1>\n<t2>general kenobi</t2>");
 assert.doesNotMatch(buildBatchMessages({ items: ["a"], to: "zh-CN" })[0].content, /视频字幕/);
 
+
+// 视频自带的目标语言字幕：挑哪条
+const tracks = [
+  { lang: "en", kind: "" },
+  { lang: "en", kind: "asr" },
+  { lang: "zh", kind: "" },
+  { lang: "zh-TW", kind: "" },
+  { lang: "zh-CN", kind: "" },
+  { lang: "ja", kind: "" },
+];
+assert.deepEqual(S.officialCandidates(tracks, "zh-CN", "en"), ["zh-CN", "zh"]);
+assert.deepEqual(S.officialCandidates(tracks, "zh-TW", "en"), ["zh-TW", "zh"]);
+assert.deepEqual(S.officialCandidates(tracks, "ja", "en"), ["ja"]);
+assert.deepEqual(S.officialCandidates([{ lang: "zh-Hans", kind: "" }, { lang: "zh-Hant", kind: "" }], "zh-CN", "en"), ["zh-Hans"]);
+assert.deepEqual(S.officialCandidates([{ lang: "zh-CN", kind: "asr" }], "zh-CN", "en"), []); // 自动生成的不算
+assert.deepEqual(S.officialCandidates([{ lang: "en-GB", kind: "" }, { lang: "en", kind: "" }], "en", "fr"), ["en", "en-GB"]);
+assert.deepEqual(S.officialCandidates([{ lang: "en", kind: "" }], "en", "en"), []); // 就是原文本身
+assert.deepEqual(S.officialCandidates([], "zh-CN", "en"), []);
+
+// 简繁判断
+assert.equal(S.chineseScript("也就是神經網絡學習的核心算法，這個問題我們後來會說"), "hant");
+assert.equal(S.chineseScript("也就是神经网络学习的核心算法，这个问题我们后来会说"), "hans");
+assert.equal(S.chineseScript("你好"), "");
+
+// 自带字幕按原来的每一条，不合并
+const zh = JSON.stringify({ events: [
+  { tStartMs: 0, dDurationMs: 2000, segs: [{ utf8: "我小时候，" }] },
+  { tStartMs: 2000, dDurationMs: 2000, segs: [{ utf8: "想当宇航员。" }] },
+  { tStartMs: 5000, dDurationMs: 1000, segs: [{ utf8: "♪ ♪" }] },
+] });
+const zl = S.parseLines(zh);
+assert.deepEqual(zl.map((l) => l.text), ["我小时候，", "想当宇航员。"]);
+assert.equal(S.segmentAt(zl, 2500), 1);
+assert.equal(S.segmentAt(zl, 4500), -1);
 console.log("subtitles tests passed");

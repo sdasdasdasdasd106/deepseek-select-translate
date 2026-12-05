@@ -215,6 +215,10 @@
       }
       const track = SUB.parseTrack(item.url, item.text);
       if (!track.segments.length) return;
+      // 用视频自带的目标语言字幕时，原文也按原来的每一条显示，两边的时间更容易对上（自动字幕没法这样，还是用合成的句子）
+      track.rawLines = track.asr ? null : SUB.parseLines(item.text);
+      track.official = null; // { lang, lines }：视频自带的目标语言字幕
+      track.officialState = ""; // "" 还没找 / pending 正在下载 / done 在用 / none 没有可用的
       const vid = currentVideoId();
       if (track.videoId && vid && track.videoId !== vid) return; // 别的视频（如预览）的字幕
       const same =
@@ -244,8 +248,62 @@
       }
       p.classList.add("dst-yt-on");
       state.shownIndex = -2;
+      if (!t.officialState) findOfficial(t);
       schedule();
       tick();
+    }
+
+    // ── 视频自带目标语言的人工字幕时直接用（免费，也比机器翻译准） ──
+    let officialWait = null;
+    document.addEventListener("dst-yt-official", (e) => {
+      try {
+        officialWait?.(JSON.parse(e.detail));
+      } catch {}
+    });
+    function findOfficial(track) {
+      track.officialState = "none";
+      if (!settings().subtitleUseOfficial) return;
+      const info = captionInfo();
+      if (!info || info.videoId !== track.videoId) return;
+      const to = settings().subtitleTarget;
+      const cands = SUB.officialCandidates(info.tracks, to, track.lang);
+      if (!cands.length) return;
+      track.officialState = "pending"; // 先不翻译，等下载结果（最多几秒）
+      const giveUp = () => {
+        officialWait = null;
+        clearTimeout(timer);
+        if (state.track !== track || track.officialState !== "pending") return;
+        track.officialState = "none";
+        schedule();
+      };
+      const timer = setTimeout(giveUp, 5000);
+      const tryAt = (k) => {
+        if (k >= cands.length || state.track !== track) return giveUp();
+        const lang = cands[k];
+        officialWait = (res) => {
+          if (res.videoId !== track.videoId || res.lang !== lang) return;
+          officialWait = null;
+          const lines = res.text ? SUB.parseLines(res.text) : [];
+          let ok = lines.length >= 3;
+          // 只标「zh」的字幕要看实际是简体还是繁体
+          if (ok && lang.toLowerCase() === "zh" && to.startsWith("zh")) {
+            const want = /^zh-(tw|hk|mo)|hant/i.test(to) ? "hant" : "hans";
+            const got = SUB.chineseScript(lines.slice(0, 80).map((l) => l.text).join(""));
+            ok = got === want;
+          }
+          if (!ok) return tryAt(k + 1);
+          clearTimeout(timer);
+          if (state.track !== track) return;
+          track.official = { lang, lines };
+          track.officialState = "done";
+          stopRequests();
+          state.shownIndex = -2;
+          tick();
+          if (state.on) note(to.startsWith("zh") ? "这个视频有官方中文字幕，直接使用（不消耗 API）" : `这个视频有官方字幕（${lang}），直接使用（不消耗 API）`, 3500);
+        };
+        document.dispatchEvent(new CustomEvent("dst-yt-fetch", { detail: JSON.stringify({ videoId: track.videoId, lang }) }));
+      };
+      tryAt(0);
     }
 
     // ── 翻译调度：从当前播放位置开始，往后翻 3 分钟；拖动进度条后从新位置开始 ──
@@ -253,6 +311,7 @@
       const t = state.track;
       const v = video();
       if (!state.on || !t || t.skip || state.stopped || !v) return;
+      if (t.official || t.officialState === "pending") return; // 用视频自带的字幕，或者还在下载
       const now = v.currentTime * 1000;
       const from = Math.max(0, SUB.segmentAt(t.segments, now) >= 0 ? SUB.segmentAt(t.segments, now) : t.segments.findIndex((s) => s.start >= now));
       if (from < 0) return;
@@ -400,6 +459,21 @@
       const t = state.track;
       const v = video();
       if (!state.on || !t || t.skip || !v) return;
+      if (t.official) {
+        // 自带字幕和原文各按各的时间显示
+        const ms = v.currentTime * 1000;
+        const srcLines = t.rawLines?.length ? t.rawLines : t.segments;
+        const j = SUB.segmentAt(t.official.lines, ms);
+        const k = SUB.segmentAt(srcLines, ms);
+        const key = j + ":" + k;
+        if (key === state.shownIndex) return;
+        state.shownIndex = key;
+        const tr = j >= 0 ? t.official.lines[j].text : "";
+        const src = k >= 0 ? srcLines[k].text : "";
+        if (settings().subtitleDisplay === "translationOnly") renderLines(tr, "");
+        else renderLines(tr, src);
+        return;
+      }
       const i = SUB.segmentAt(t.segments, v.currentTime * 1000);
       if (i === state.shownIndex) return;
       state.shownIndex = i;
@@ -487,8 +561,10 @@
         ensureButton();
         if (!settings().subtitleEnabled && state.on) setOn(false);
       }
-      if (changes.subtitleTarget && state.track) {
+      if ((changes.subtitleTarget || changes.subtitleUseOfficial) && state.track) {
         stopRequests();
+        state.track.official = null;
+        state.track.officialState = "";
         state.track.segments.forEach((s) => {
           s.state = "";
           s.tr = "";

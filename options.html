@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>翻译设置后台</title>
+  <link rel="stylesheet" href="options.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="logo">译</span>
+        <div>
+          <strong>翻译设置后台</strong>
+          <small>DeepSeek 划词 &amp; 输入框翻译</small>
+        </div>
+      </div>
+      <nav>
+        <a href="#overview" data-nav="overview">概览 &amp; 试一试</a>
+        <a href="#api" data-nav="api">DeepSeek 接口</a>
+        <a href="#persona" data-nav="persona">人设 &amp; 术语表</a>
+        <a href="#selection" data-nav="selection">划词翻译</a>
+        <a href="#input" data-nav="input">输入框翻译</a>
+        <a href="#usage" data-nav="usage">用量统计</a>
+        <a href="#help" data-nav="help">使用说明</a>
+      </nav>
+      <footer>基于开源项目 <a href="https://github.com/fishjar/kiss-translator" target="_blank" rel="noopener">KISS Translator</a> · GPL-3.0</footer>
+    </aside>
+
+    <main>
+      <!-- ───────── 概览 ───────── -->
+      <section class="page" data-page="overview">
+        <header class="page-head">
+          <h1>概览</h1>
+          <p>当前生效的设置一览。所有改动自动保存，已打开的网页立即生效。</p>
+        </header>
+
+        <div class="cards">
+          <a class="card" href="#api">
+            <span class="card-label">API Key</span>
+            <strong id="ovKey">—</strong>
+          </a>
+          <a class="card" href="#persona">
+            <span class="card-label">当前人设</span>
+            <strong id="ovPersona">—</strong>
+          </a>
+          <a class="card" href="#selection">
+            <span class="card-label">划词翻译</span>
+            <strong id="ovSelection">—</strong>
+          </a>
+          <a class="card" href="#input">
+            <span class="card-label">输入框翻译</span>
+            <strong id="ovInput">—</strong>
+          </a>
+          <a class="card" href="#usage">
+            <span class="card-label">本月花费（估算）</span>
+            <strong id="ovCost">—</strong>
+          </a>
+        </div>
+
+        <div class="panel">
+          <h2>试一试</h2>
+          <p class="hint">用当前的人设、风格和补充要求翻译一段文字，调提示词时不用切到别的网页。会正常调用 DeepSeek 并计费。</p>
+          <div class="seg" role="tablist">
+            <button type="button" class="seg-btn active" data-pg-mode="selection">模拟划词</button>
+            <button type="button" class="seg-btn" data-pg-mode="input">模拟输入框（三下空格）</button>
+          </div>
+          <label class="field">
+            <span id="pgLabel">要翻译的文字</span>
+            <textarea id="pgText" rows="4" placeholder="粘贴一段英文试试划词翻译，或者写一句中文试试输入框翻译。"></textarea>
+          </label>
+          <div class="row">
+            <label class="inline">翻译成 <select id="pgTarget" data-langs></select></label>
+            <span class="spacer"></span>
+            <button type="button" id="pgRun">翻译</button>
+          </div>
+          <div id="pgOut" class="output" hidden></div>
+        </div>
+      </section>
+
+      <!-- ───────── DeepSeek 接口 ───────── -->
+      <section class="page" data-page="api" hidden>
+        <header class="page-head">
+          <h1>DeepSeek 接口</h1>
+          <p>填好 API Key 后点「测试连接」，看到「连接成功」就可以用了。</p>
+        </header>
+        <div class="panel">
+          <label class="field">
+            <span>API Key</span>
+            <div class="row">
+              <input id="apiKey" type="password" placeholder="sk-…" autocomplete="off" spellcheck="false" />
+              <button type="button" id="toggleKey" class="secondary">显示</button>
+            </div>
+            <small>在 <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">platform.deepseek.com</a> 创建。Key 只保存在本机浏览器里，不会同步。</small>
+          </label>
+          <label class="field">
+            <span>模型</span>
+            <input id="model" type="text" spellcheck="false" />
+            <small>默认 <code>deepseek-flash</code>，最便宜，翻译足够用（会自动关闭思考模式，避免为思考过程付费）。<code>deepseek-v4-pro</code> 更强但贵 3～4 倍，翻译一般不需要。旧名称 <code>deepseek-chat</code> 已被 DeepSeek 停用，会自动换成 <code>deepseek-flash</code>。</small>
+          </label>
+          <details>
+            <summary>高级：接口地址</summary>
+            <label class="field">
+              <span>Base URL</span>
+              <input id="baseUrl" type="url" spellcheck="false" />
+              <small>默认 <code>https://api.deepseek.com</code>。也可以填其他 OpenAI 兼容服务的地址（会请求访问该网站的权限）。</small>
+            </label>
+          </details>
+          <div class="row">
+            <button type="button" id="test">测试连接</button>
+            <span id="testResult" class="result"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────── 人设 ───────── -->
+      <section class="page" data-page="persona" hidden>
+        <header class="page-head">
+          <h1>人设 &amp; 术语表</h1>
+          <p>告诉 DeepSeek 你是谁、做什么、常和谁打交道，再配一份专业术语表。划词会按你的领域选译法，输入框会用你的身份和口吻来写。可以建多个，随时切换。</p>
+        </header>
+        <div class="panel">
+          <label class="field">
+            <span>当前使用的人设</span>
+            <div class="row">
+              <select id="personaSelect" aria-label="当前人设"></select>
+              <button type="button" id="personaNew" class="secondary">新建</button>
+              <button type="button" id="personaDelete" class="secondary danger">删除</button>
+            </div>
+            <small>选「不使用人设」就完全关闭。也可以点浏览器工具栏上的扩展图标快速切换。</small>
+          </label>
+        </div>
+
+        <div id="personaEditor" hidden>
+          <div class="panel">
+            <h2>基本信息</h2>
+            <label class="field">
+              <span>名称</span>
+              <input id="personaName" type="text" maxlength="30" placeholder="例如：工作 / 写论文 / 跨境客服" />
+            </label>
+            <label class="check"><input id="personaUseInSelection" type="checkbox" /> 用于划词翻译</label>
+            <label class="check"><input id="personaUseInInput" type="checkbox" /> 用于输入框翻译</label>
+          </div>
+          <div class="panel">
+            <h2 class="label-row">人设描述 <button type="button" id="personaTemplate" class="link-btn">填入模板</button></h2>
+            <textarea id="personaProfile" rows="9" aria-label="人设描述" placeholder="用自然语言描述你自己：身份、专业领域、常打交道的人、写作习惯、偏好……点右上角「填入模板」可以照着填。"></textarea>
+            <small>参考写法：身份：后端工程师，做支付系统，5 年经验 ／ 专业领域：分布式系统、金融支付 ／ 常打交道的人：海外客户、外企同事 ／ 写作习惯：英文邮件简洁直接 ／ 其他偏好：技术缩写保留英文。没填的项会自动忽略。<span class="count"><span id="profileCount">0</span> / 3000 字</span></small>
+          </div>
+          <div class="panel">
+            <h2>专业术语表 <span class="badge"><span id="glossaryCount">0</span> 条</span></h2>
+            <textarea id="personaGlossary" rows="10" spellcheck="false" aria-label="专业术语表" placeholder="每行一条，左右两种语言写法用 = 隔开，例如：&#10;API Gateway = API 网关&#10;churn rate = 流失率&#10;# 以 # 开头的行是注释"></textarea>
+            <small>也支持 <code>=&gt;</code>、<code>→</code>、Tab 分隔（可以直接从表格粘贴两列）。左右两边互相对应，中译英、英译中都会遵守。每次只把原文里出现过的术语发给模型，表再长也不浪费 token。</small>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────── 划词翻译 ───────── -->
+      <section class="page" data-page="selection" hidden>
+        <header class="page-head">
+          <h1>划词翻译</h1>
+          <p>选中网页上的文字，点「译」图标或按 <kbd>Alt</kbd>/<kbd>Option</kbd> + <kbd>S</kbd>。</p>
+        </header>
+        <div class="panel">
+          <label class="check"><input id="selectionEnabled" type="checkbox" /> 开启划词翻译</label>
+          <div class="grid">
+            <label class="field">
+              <span>翻译成</span>
+              <select id="selectionTarget" data-langs></select>
+            </label>
+            <label class="field">
+              <span>选中的已经是左边的语言时，翻译成</span>
+              <select id="selectionSecondary" data-langs></select>
+            </label>
+          </div>
+          <label class="check"><input id="selectionAutoTranslate" type="checkbox" /> 选中后直接翻译（不显示「译」图标）</label>
+          <label class="check"><input id="selectionShortcut" type="checkbox" /> 用 <kbd>Alt</kbd>/<kbd>Option</kbd> + <kbd>S</kbd> 翻译选中文字</label>
+          <label class="check"><input id="selectionContext" type="checkbox" /> 把选中文字所在的段落一起发给 DeepSeek，多义词翻得更准（每次多用一点 token）</label>
+        </div>
+        <div class="panel">
+          <h2>补充要求（可不填）</h2>
+          <textarea id="selectionExtraPrompt" rows="4" aria-label="划词补充要求" placeholder="例如：技术术语保留英文原文；医学名词附上英文。"></textarea>
+          <small>会原样加进划词翻译的提示词里。选中英文单词或 3 个词以内的短语时，会显示音标、语境里的意思、释义、搭配和例句。</small>
+        </div>
+      </section>
+
+      <!-- ───────── 输入框翻译 ───────── -->
+      <section class="page" data-page="input" hidden>
+        <header class="page-head">
+          <h1>输入框翻译</h1>
+          <p>在任意输入框写完，快速连按三下空格，原文会被替换成译文。写的本来就是目标语言时，会按风格润色并改正语法错误。</p>
+        </header>
+        <div class="panel">
+          <label class="check"><input id="inputEnabled" type="checkbox" /> 开启输入框翻译</label>
+          <div class="grid">
+            <label class="field">
+              <span>翻译成</span>
+              <select id="inputTarget" data-langs></select>
+            </label>
+            <label class="field">
+              <span>语气风格</span>
+              <select id="inputStyle">
+                <option value="natural">自然地道（像母语者日常写的）</option>
+                <option value="formal">正式礼貌（工作邮件、商务沟通）</option>
+                <option value="casual">轻松口语（和朋友聊天）</option>
+                <option value="concise">简洁有力（标题、评论、社交媒体）</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>补充要求（可不填）</h2>
+          <textarea id="inputExtraPrompt" rows="4" aria-label="输入框补充要求" placeholder="例如：用美式英语；称呼对方用 you，不要用 dear；不要用 emoji。"></textarea>
+          <small>会原样加进输入框翻译的提示词里。</small>
+        </div>
+        <div class="panel">
+          <h2>触发方式</h2>
+          <div class="grid">
+            <label class="field">
+              <span>连按几下空格触发</span>
+              <input id="inputTriggerCount" type="number" min="2" max="5" />
+            </label>
+            <label class="field">
+              <span>每下之间最长间隔（毫秒）</span>
+              <input id="inputTriggerInterval" type="number" min="100" max="1000" step="50" />
+            </label>
+          </div>
+          <small>按得慢的话把间隔调到 400～500。中文输入法选词时按的空格不会被计入。</small>
+        </div>
+      </section>
+
+      <!-- ───────── 用量统计 ───────── -->
+      <section class="page" data-page="usage" hidden>
+        <header class="page-head">
+          <h1>用量统计</h1>
+          <p>按 DeepSeek 返回的真实 token 数和官方价目估算，已计入空闲时段半价。实际扣费以 <a href="https://platform.deepseek.com/usage" target="_blank" rel="noopener">DeepSeek 控制台</a>为准。</p>
+        </header>
+
+        <div class="cards">
+          <div class="card"><span class="card-label">今天</span><strong id="usToday">—</strong><span class="card-sub" id="usTodaySub"></span></div>
+          <div class="card"><span class="card-label">本月</span><strong id="usMonth">—</strong><span class="card-sub" id="usMonthSub"></span></div>
+          <div class="card"><span class="card-label">最近 30 天</span><strong id="us30">—</strong><span class="card-sub" id="us30Sub"></span></div>
+          <div class="card"><span class="card-label">累计</span><strong id="usAll">—</strong><span class="card-sub" id="usAllSub"></span></div>
+        </div>
+
+        <div class="panel">
+          <h2>最近 30 天每日花费</h2>
+          <div id="usChart" class="chart"></div>
+          <p id="usEmpty" class="hint" hidden>还没有用量记录。去网页上划词或连按三下空格翻译一次，这里就会出现数据。</p>
+        </div>
+
+        <div class="grid">
+          <div class="panel">
+            <h2>本月按功能</h2>
+            <table class="table">
+              <thead><tr><th>功能</th><th class="num">请求</th><th class="num">花费</th></tr></thead>
+              <tbody id="usScenes"></tbody>
+            </table>
+            <small id="usLocalHits"></small>
+          </div>
+          <div class="panel">
+            <h2>本月 token</h2>
+            <table class="table">
+              <tbody>
+                <tr><td>输入（命中缓存）</td><td class="num" id="usHit">0</td></tr>
+                <tr><td>输入（未命中缓存）</td><td class="num" id="usMiss">0</td></tr>
+                <tr><td>输出</td><td class="num" id="usOut">0</td></tr>
+              </tbody>
+            </table>
+            <small id="usCacheRate"></small>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>每日明细</h2>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>日期</th><th class="num">请求</th><th class="num">输入 token</th><th class="num">输出 token</th><th class="num">花费</th></tr></thead>
+              <tbody id="usDays"></tbody>
+            </table>
+          </div>
+          <small id="usNotes"></small>
+          <div class="row" style="margin-top: 12px">
+            <span class="spacer"></span>
+            <button type="button" id="usClear" class="secondary danger">清空统计</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────── 使用说明 ───────── -->
+      <section class="page" data-page="help" hidden>
+        <header class="page-head">
+          <h1>使用说明</h1>
+        </header>
+        <div class="panel prose">
+          <h2>划词翻译</h2>
+          <ul>
+            <li>选中文字 → 点旁边的「译」图标，或按 <kbd>Alt</kbd>/<kbd>Option</kbd> + <kbd>S</kbd>。</li>
+            <li>选中外文翻成中文，选中中文翻成英文（可在「划词翻译」里改）。</li>
+            <li>选中单个英文单词或短语，会显示音标、语境义、释义、搭配和例句。</li>
+            <li>弹窗里点「复制」复制译文，按 <kbd>Esc</kbd> 或点空白处关闭。</li>
+          </ul>
+          <h2>输入框翻译</h2>
+          <ul>
+            <li>写完后快速连按三下空格，原文被替换成译文。</li>
+            <li>不满意按 <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Z</kbd> 撤销（大多数网站支持）；翻译中按 <kbd>Esc</kbd> 取消。</li>
+            <li>个别网站的编辑器不支持自动替换时，译文会复制到剪贴板，直接粘贴即可。</li>
+          </ul>
+          <h2>人设</h2>
+          <ul>
+            <li>在「人设 &amp; 术语表」里新建，写下你的身份、领域和偏好，再填术语表。</li>
+            <li>点浏览器工具栏上的扩展图标可以快速切换人设、开关功能。</li>
+            <li>启用后，划词弹窗标题和输入框提示里会显示当前人设的名字。</li>
+          </ul>
+          <h2>隐私</h2>
+          <ul>
+            <li>API Key、人设和术语表只保存在这台电脑的浏览器里，不会同步。</li>
+            <li>要翻译的文字只会发给 DeepSeek（或你在「高级」里填的接口地址）。</li>
+          </ul>
+          <h2>修改设置后没生效？</h2>
+          <ul>
+            <li>设置改动对已打开的网页立即生效；如果刚更新过扩展代码，需要在 <code>chrome://extensions</code> 点刷新，再刷新网页。</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="saved" class="saved" role="status" aria-live="polite"></div>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

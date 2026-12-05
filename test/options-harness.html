@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>设置后台预览</title>
+  <link rel="stylesheet" href="../options.css" />
+  <script src="mock-chrome.js"></script>
+</head>
+<body>
+  <script type="module">
+    // 把真实的 options.html 的 <body> 搬进来，再加载真实的 options.js
+    // 加 ?demo 预置一个 API Key 和人设
+    if (location.search.includes("demo")) {
+      await __seedUsage();
+      __seed("local", {
+        apiKey: "sk-demo",
+        personas: [{ id: "p1", name: "工作", profile: "身份：后端工程师", glossary: "API Gateway = API 网关", useInSelection: true, useInInput: true }],
+        activePersonaId: "p1",
+      });
+    }
+    const html = await (await fetch("../options.html")).text();
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    doc.querySelectorAll("script").forEach((s) => s.remove());
+    document.body.innerHTML = doc.body.innerHTML;
+    await import("../options.js");
+  </script>
+</body>
+</html>

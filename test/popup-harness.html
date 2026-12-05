@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>快捷面板预览</title>
+  <script src="mock-chrome.js"></script>
+  <style>body { margin: 0; } iframe { border: 1px solid #ccc; margin: 20px; }</style>
+</head>
+<body>
+  <script type="module">
+    // 把真实的 popup.html（含样式）搬进来，再加载真实的 popup.js；加 ?demo 预置人设和 Key
+    if (location.search.includes("demo")) {
+      await __seedUsage();
+      __seed("local", {
+        apiKey: "sk-demo",
+        personas: [
+          { id: "p1", name: "工作", useInSelection: true, useInInput: true },
+          { id: "p2", name: "聊天", useInSelection: true, useInInput: true },
+        ],
+        activePersonaId: "p1",
+      });
+    }
+    const html = await (await fetch("../popup.html")).text();
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    doc.querySelectorAll("script").forEach((s) => s.remove());
+    document.head.append(...doc.head.querySelectorAll("style"));
+    document.body.innerHTML = doc.body.innerHTML;
+    window.close = () => (window.__closed = true);
+    await import("../popup.js");
+  </script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>内容脚本测试页</title>
+  <style>
+    body { font: 15px/1.7 sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; }
+    textarea, input, [contenteditable] { display: block; width: 100%; margin: 8px 0 20px; padding: 8px; font: inherit; border: 1px solid #aaa; border-radius: 6px; }
+  </style>
+  <script>
+    // 模拟 chrome.* API：不调用真正的 DeepSeek，而是返回「[目标语言] 原文」，分三段流式返回。
+    window.__requests = [];
+    const listeners = [];
+    window.chrome = {
+      storage: {
+        sync: { get: (defaults, cb) => cb({ ...defaults }) },
+        local: {
+          get: (defaults, cb) =>
+            cb({ ...defaults, personas: [{ id: "p1", name: "工作", useInSelection: true, useInInput: true }], activePersonaId: "p1" }),
+        },
+        onChanged: { addListener: (fn) => listeners.push(fn) },
+      },
+      runtime: {
+        sendMessage: (m) => window.__requests.push({ sendMessage: m }),
+        connect: () => {
+          const msgL = [], discL = [];
+          let closed = false;
+          return {
+            onMessage: { addListener: (fn) => msgL.push(fn) },
+            onDisconnect: { addListener: (fn) => discL.push(fn) },
+            disconnect: () => (closed = true),
+            postMessage: (req) => {
+              window.__requests.push(req);
+              const out = window.__mockError ? null : `[${req.to}] ${req.text}`;
+              const emit = (m) => !closed && msgL.forEach((fn) => fn(m));
+              if (!out) return setTimeout(() => emit({ type: "error", message: "还没有填写 DeepSeek API Key", needKey: true }), 50);
+              const a = Math.ceil(out.length / 3);
+              [0, 1, 2].forEach((i) => setTimeout(() => emit({ type: "delta", text: out.slice(i * a, (i + 1) * a) }), 80 * (i + 1)));
+              setTimeout(() => emit({ type: "done", text: out }), 300);
+            },
+          };
+        },
+      },
+    };
+    window.__setSetting = (k, v) => listeners.forEach((fn) => fn({ [k]: { newValue: v } }, "sync"));
+  </script>
+</head>
+<body>
+  <h1>划词翻译 / 输入框翻译 测试</h1>
+  <p id="para">The quick brown fox jumps over the lazy dog. Immersive reading makes learning languages easier.</p>
+  <p id="zh">今天天气很好，我们一起去公园散步吧。</p>
+
+  <label>textarea</label>
+  <textarea id="ta" rows="3"></textarea>
+  <label>input</label>
+  <input id="inp" type="text" />
+  <label>contenteditable</label>
+  <div id="ce" contenteditable="true"></div>
+  <label>只读 input（不应触发）</label>
+  <input id="ro" type="text" readonly value="readonly" />
+
+  <script src="../content.js"></script>
+</body>
+</html>

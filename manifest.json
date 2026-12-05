@@ -1,0 +1,37 @@
+{
+  "manifest_version": 3,
+  "name": "划词 & 输入框翻译（DeepSeek）",
+  "version": "1.2.0",
+  "description": "划词翻译 + 连按三下空格翻译输入框，使用你自己的 DeepSeek API Key。基于 KISS Translator（GPL-3.0）。",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://api.deepseek.com/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "DeepSeek 翻译：快捷设置",
+    "default_popup": "popup.html"
+  },
+  "options_page": "options.html",
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ]
+}

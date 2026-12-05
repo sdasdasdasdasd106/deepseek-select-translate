@@ -13,13 +13,14 @@
         <span class="logo">译</span>
         <div>
           <strong>翻译设置后台</strong>
-          <small>DeepSeek 划词 &amp; 输入框翻译</small>
+          <small>DeepSeek 网页 · 划词 · 输入框翻译</small>
         </div>
       </div>
       <nav>
         <a href="#overview" data-nav="overview">概览 &amp; 试一试</a>
         <a href="#api" data-nav="api">DeepSeek 接口</a>
         <a href="#persona" data-nav="persona">人设 &amp; 术语表</a>
+        <a href="#page" data-nav="page">网页翻译</a>
         <a href="#selection" data-nav="selection">划词翻译</a>
         <a href="#input" data-nav="input">输入框翻译</a>
         <a href="#usage" data-nav="usage">用量统计</a>
@@ -139,7 +140,7 @@
               <span>名称</span>
               <input id="personaName" type="text" maxlength="30" placeholder="例如：工作 / 写论文 / 跨境客服" />
             </label>
-            <label class="check"><input id="personaUseInSelection" type="checkbox" /> 用于划词翻译</label>
+            <label class="check"><input id="personaUseInSelection" type="checkbox" /> 用于划词翻译和网页翻译</label>
             <label class="check"><input id="personaUseInInput" type="checkbox" /> 用于输入框翻译</label>
           </div>
           <div class="panel">
@@ -181,6 +182,50 @@
           <h2>补充要求（可不填）</h2>
           <textarea id="selectionExtraPrompt" rows="4" aria-label="划词补充要求" placeholder="例如：技术术语保留英文原文；医学名词附上英文。"></textarea>
           <small>会原样加进划词翻译的提示词里。选中英文单词或 3 个词以内的短语时，会显示音标、语境里的意思、释义、搭配和例句。</small>
+        </div>
+      </section>
+
+      <!-- ───────── 网页翻译 ───────── -->
+      <section class="page" data-page="page" hidden>
+        <header class="page-head">
+          <h1>网页翻译</h1>
+          <p>点工具栏图标里的「翻译此页」，或按 <kbd>Alt</kbd>/<kbd>Option</kbd> + <kbd>A</kbd>，整页翻译；再按一次显示原文。只翻译滚动到的部分，没看的不花钱。</p>
+        </header>
+        <div class="panel">
+          <div class="grid">
+            <label class="field">
+              <span>翻译成</span>
+              <select id="pageTarget" data-langs></select>
+            </label>
+            <label class="field">
+              <span>显示方式</span>
+              <select id="pageDisplay">
+                <option value="bilingual">双语对照（原文下方显示译文）</option>
+                <option value="translationOnly">只显示译文</option>
+              </select>
+            </label>
+          </div>
+          <label class="field">
+            <span>译文样式</span>
+            <select id="pageStyle">
+              <option value="plain">和原文一样</option>
+              <option value="gray">浅一点（灰色）</option>
+              <option value="underline">虚线下划线</option>
+              <option value="highlight">黄色高亮背景</option>
+            </select>
+          </label>
+          <label class="check"><input id="pageShortcut" type="checkbox" /> 用 <kbd>Alt</kbd>/<kbd>Option</kbd> + <kbd>A</kbd> 翻译 / 还原当前网页</label>
+          <small>显示方式和样式改了立即生效，不用重新翻译。本来就是目标语言的段落、代码块、按钮和输入框不会翻译。</small>
+        </div>
+        <div class="panel">
+          <h2>总是自动翻译的网站</h2>
+          <textarea id="pageAutoSites" rows="5" spellcheck="false" aria-label="自动翻译的网站" placeholder="每行一个域名，例如：&#10;nytimes.com&#10;developer.mozilla.org"></textarea>
+          <small>打开这些网站（包括它们的子域名）时自动开始翻译。也可以在工具栏快捷面板里勾选「总是翻译这个网站」。</small>
+        </div>
+        <div class="panel">
+          <h2>补充要求（可不填）</h2>
+          <textarea id="pageExtraPrompt" rows="4" aria-label="网页翻译补充要求" placeholder="例如：技术文档里的 API 名称、函数名保留英文。"></textarea>
+          <small>会原样加进网页翻译的提示词里。当前人设如果勾选了「用于划词翻译和网页翻译」，也会一起生效。</small>
         </div>
       </section>
 
@@ -299,6 +344,13 @@
             <li>选中外文翻成中文，选中中文翻成英文（可在「划词翻译」里改）。</li>
             <li>选中单个英文单词或短语，会显示音标、语境义、释义、搭配和例句。</li>
             <li>弹窗里点「复制」复制译文，按 <kbd>Esc</kbd> 或点空白处关闭。</li>
+          </ul>
+          <h2>网页翻译</h2>
+          <ul>
+            <li>点工具栏图标里的「翻译此页」或按 <kbd>Alt</kbd>/<kbd>Option</kbd> + <kbd>A</kbd>；再按一次显示原文。</li>
+            <li>只翻译屏幕上和快要滚到的段落，边滚边翻；网页动态加载的新内容也会自动翻译。</li>
+            <li>某段显示「翻译失败，点击重试」时，点它就会重新翻译这一段。</li>
+            <li>常看的外文网站可以设成「总是自动翻译」。</li>
           </ul>
           <h2>输入框翻译</h2>
           <ul>

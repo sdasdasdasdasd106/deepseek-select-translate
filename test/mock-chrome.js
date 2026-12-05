@@ -42,7 +42,17 @@
   window.chrome = {
     storage: { sync: area("sync"), local: area("local"), onChanged: { addListener: (fn) => changeListeners.push(fn) } },
     permissions: { request: async () => true },
-    tabs: { create: ({ url }) => window.__opened.push(url) },
+    tabs: {
+      create: ({ url }) => window.__opened.push(url),
+      // 模拟当前标签页是一个英文网页，内容脚本会回复网页翻译的状态
+      query: async () => [{ id: 1, url: "https://www.example.com/article" }],
+      sendMessage: async (_id, msg) => {
+        window.__pageActive ??= false;
+        if (msg.type === "page:toggle") window.__pageActive = !window.__pageActive;
+        window.__opened.push("page:" + msg.type);
+        return { active: window.__pageActive, host: "www.example.com" };
+      },
+    },
     runtime: {
       getURL: (p) => "chrome-extension://mock/" + p,
       sendMessage: async () => ({ ok: true, text: "你好，你今天怎么样？" }),

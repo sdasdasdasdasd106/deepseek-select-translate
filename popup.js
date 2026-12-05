@@ -48,4 +48,60 @@ async function init() {
   select.addEventListener("change", () => chrome.storage.local.set({ activePersonaId: select.value }));
 }
 
+// ── 网页全文翻译：给当前标签页的顶层页面发指令 ──
+
+async function activeTab() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  return tab;
+}
+function sendToPage(tab, msg) {
+  return chrome.tabs.sendMessage(tab.id, msg, { frameId: 0 }).catch(() => null);
+}
+function renderPageState(state) {
+  const btn = $("pageToggle");
+  if (!state) {
+    btn.disabled = true;
+    $("pageHint").hidden = false;
+    $("pageHint").textContent = "这个页面不能翻译（浏览器内置页面），或者需要先刷新一下页面。";
+    return;
+  }
+  btn.disabled = false;
+  btn.textContent = state.active ? "显示原文" : "翻译此页";
+  btn.classList.toggle("on", state.active);
+  $("pageHint").hidden = false;
+  $("pageHint").textContent = "快捷键：Alt / Option + A";
+}
+
+async function initPage() {
+  const tab = await activeTab();
+  const state = tab ? await sendToPage(tab, { type: "page:state" }) : null;
+  renderPageState(state);
+  if (!state) return;
+
+  $("pageToggle").addEventListener("click", async () => {
+    renderPageState(await sendToPage(tab, { type: "page:toggle" }));
+  });
+
+  // 「总是翻译这个网站」：写进设置里的自动翻译列表
+  const host = state.host.replace(/^www\./, "");
+  if (!host) return;
+  $("autoRow").hidden = false;
+  $("pageHost").textContent = host;
+  const { pageAutoSites = "" } = await chrome.storage.sync.get({ pageAutoSites: "" });
+  const list = () => pageAutoSites.split(/[\s,]+/).filter(Boolean);
+  $("pageAuto").checked = list().includes(host);
+  $("pageAuto").addEventListener("change", async () => {
+    const { pageAutoSites: cur = "" } = await chrome.storage.sync.get({ pageAutoSites: "" });
+    let sites = cur.split(/[\s,]+/).filter(Boolean).filter((h) => h !== host);
+    if ($("pageAuto").checked) sites.push(host);
+    await chrome.storage.sync.set({ pageAutoSites: sites.join("\n") });
+    // 勾上时顺便翻译当前页
+    if ($("pageAuto").checked) {
+      const st = await sendToPage(tab, { type: "page:state" });
+      if (st && !st.active) renderPageState(await sendToPage(tab, { type: "page:toggle" }));
+    }
+  });
+}
+
 init();
+initPage();

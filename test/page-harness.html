@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>网页翻译测试页</title>
+  <style>
+    body { font: 16px/1.7 Georgia, serif; max-width: 720px; margin: 24px auto; padding: 0 16px; color: #222; }
+    nav a { margin-right: 12px; }
+    .spacer { height: 1600px; border-left: 3px dashed #ccc; padding-left: 8px; color: #999; }
+    pre { background: #f4f4f4; padding: 8px; }
+    h1 { font-size: 30px; }
+  </style>
+  <script>
+    // 模拟 chrome.* API：分批请求逐段返回「[目标语言] 原文」；含 MISSING 的段落故意漏掉，测试重试和失败。
+    window.__requests = [];
+    const listeners = [];
+    window.chrome = {
+      storage: {
+        sync: { get: (defaults, cb) => cb({ ...defaults, ...(window.__sync || {}) }) },
+        local: { get: (defaults, cb) => cb({ ...defaults }) },
+        onChanged: { addListener: (fn) => listeners.push(fn) },
+      },
+      runtime: {
+        sendMessage: () => {},
+        onMessage: { addListener: (fn) => (window.__pageMsg = (m) => new Promise((r) => fn(m, {}, r))) },
+        connect: () => {
+          const msgL = [];
+          let closed = false;
+          return {
+            onMessage: { addListener: (fn) => msgL.push(fn) },
+            onDisconnect: { addListener: () => {} },
+            disconnect: () => (closed = true),
+            postMessage: (req) => {
+              window.__requests.push(req);
+              const emit = (m) => !closed && msgL.forEach((fn) => fn(m));
+              if (window.__noKey) return setTimeout(() => emit({ type: "error", needKey: true, message: "还没有填写 DeepSeek API Key" }), 50);
+              const missing = [];
+              req.items.forEach((t, i) => {
+                if (t.includes("MISSING")) return missing.push(i);
+                setTimeout(() => emit({ type: "item", i, text: `[${req.to}] ${t}` }), 60 * (i + 1));
+              });
+              setTimeout(() => emit({ type: "done", missing }), 60 * (req.items.length + 1));
+            },
+          };
+        },
+      },
+    };
+    window.__setSetting = (k, v) => listeners.forEach((fn) => fn({ [k]: { newValue: v } }, "sync"));
+  </script>
+</head>
+<body>
+  <nav id="nav"><a href="#">Home</a><a href="#">Blog</a><a href="#">About us</a></nav>
+  <h1 id="title">Why Immersive Reading Works</h1>
+  <p id="p1">Reading a text in two languages side by side helps you <a href="#">pick up vocabulary</a> without breaking the <b>flow</b> of the story.</p>
+  <p id="zh">这一段本来就是中文，不应该被翻译。</p>
+  <pre id="code">const x = translate("do not touch this code");</pre>
+  <ul id="list">
+    <li id="li1">First item in the list
+      <ul><li id="li1a">A nested item that should stay visible</li></ul>
+    </li>
+    <li id="li2">Second item with <em>emphasis</em></li>
+  </ul>
+  <p id="miss">This paragraph is MISSING from the model reply on purpose.</p>
+  <p id="num">12,345 / 67.8%</p>
+  <div class="spacer">↓ 很长的空白，下面的段落只有滚动到附近才翻译</div>
+  <p id="far">This paragraph is far below and should only be translated after scrolling.</p>
+  <div id="dyn"></div>
+
+  <script src="../content.js"></script>
+</body>
+</html>

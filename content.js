@@ -1,4 +1,4 @@
-// 内容脚本：划词翻译 + 连按空格翻译输入框。
+// 内容脚本：划词翻译 + 连按空格翻译输入框 + 网页全文翻译。
 // 输入框识别与文本回填部分改写自 KISS Translator（https://github.com/fishjar/kiss-translator，GPL-3.0）。
 (() => {
   if (window.__dstTranslatorLoaded) return;
@@ -16,6 +16,11 @@
     inputTarget: "en",
     inputTriggerCount: 3,
     inputTriggerInterval: 300,
+    pageTarget: "zh-CN",
+    pageDisplay: "bilingual",
+    pageStyle: "plain",
+    pageShortcut: true,
+    pageAutoSites: "",
   };
   const LANG_LABELS = {
     "zh-CN": "简体中文", "zh-TW": "繁體中文", en: "English", ja: "日本語", ko: "한국어",
@@ -27,14 +32,22 @@
   let settings = { ...DEFAULTS };
   // 当前人设（只用来在界面上显示名字，提示词由后台拼）
   let personaState = { personas: [], activePersonaId: "" };
+  const settingsListeners = []; // 设置变化时需要立即响应的功能（如网页翻译切换显示方式）
+  let settingsReady = Promise.resolve();
   try {
-    chrome.storage.sync.get(DEFAULTS, (s) => (settings = { ...DEFAULTS, ...s }));
+    settingsReady = new Promise((resolve) =>
+      chrome.storage.sync.get(DEFAULTS, (s) => {
+        settings = { ...DEFAULTS, ...s };
+        resolve();
+      })
+    );
     chrome.storage.local.get(personaState, (s) => (personaState = s));
     chrome.storage.onChanged.addListener((changes, area) => {
       for (const [k, { newValue }] of Object.entries(changes)) {
-        if (area === "sync") settings[k] = newValue;
+        if (area === "sync") settings[k] = newValue ?? DEFAULTS[k];
         else if (area === "local" && k in personaState) personaState[k] = newValue;
       }
+      if (area === "sync") settingsListeners.forEach((fn) => fn(changes));
     });
   } catch {
     // 扩展上下文失效（扩展刚被重新加载），使用默认值
@@ -150,6 +163,14 @@
       box-shadow: 0 2px 10px rgba(0,0,0,.15); font-size: 12px; white-space: nowrap; max-width: 90vw; overflow: hidden; text-overflow: ellipsis;
     }
     .toast.error { color: var(--err); }
+    .pill {
+      right: 16px; bottom: 16px; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px;
+      background: var(--bg); color: var(--fg); border: 1px solid var(--line); box-shadow: 0 4px 16px rgba(0,0,0,.15);
+      font-size: 12px; max-width: min(420px, calc(100vw - 32px));
+    }
+    .pill.error { color: var(--err); }
+    .pill .spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; flex: none; }
+    @keyframes spin { to { transform: rotate(360deg); } }
     .root { --bg: #fff; --fg: #1f2328; --muted: #656d76; --line: #d8dee4; --hover: #f3f4f6; --accent: #4d6bfe; --err: #cf222e; }
     @media (prefers-color-scheme: dark) {
       .root { --bg: #1f2328; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --hover: #2d333b; --accent: #7d95ff; --err: #ff7b72; }
@@ -596,4 +617,515 @@
     },
     true
   );
+  // ───────────────────────── 网页全文翻译 ─────────────────────────
+  // 思路：找出页面上的「段落」（离文字最近的块级元素），进入视口附近才排队翻译；
+  // 每批最多 15 段合成一次请求，译文逐段回来就插到段落末尾（双语对照）或替换显示（仅译文）。
+
+  const IS_TOP = window === window.top; // 只翻译顶层页面，避免和 iframe 各翻各的
+  const SKIP_SELECTOR = [
+    "script", "style", "noscript", "template", "code", "pre", "kbd", "samp", "var",
+    "textarea", "input", "select", "option", "button", "svg", "math", "canvas", "iframe", "object",
+    "[contenteditable='']", "[contenteditable='true']", ".notranslate", "[translate='no']",
+    "dst-translator-ui", "dst-trans",
+  ].join(",");
+  const INLINE_TAGS = new Set([
+    "a", "abbr", "b", "bdi", "bdo", "br", "cite", "data", "dfn", "em", "font", "i", "img", "ins", "del",
+    "label", "mark", "q", "s", "small", "span", "strong", "sub", "sup", "time", "u", "wbr", "tt", "big",
+  ]);
+  const BATCH_MAX_ITEMS = 15;
+  const BATCH_MAX_CHARS = 3000;
+  const MAX_INFLIGHT = 4;
+
+  const page = {
+    active: false,
+    blocks: new Set(), // 已登记的段落（还原时用）
+    records: new WeakMap(), // 段落 → { source, el, state, inline, attempts }
+    queue: [], // 等待翻译的段落
+    inflight: 0,
+    jobs: new Set(), // 进行中的请求，还原时取消
+    io: null,
+    mo: null,
+    flushTimer: null,
+    stopped: false, // 出错（如没填 Key）后停止继续发请求
+    done: 0,
+    total: 0,
+  };
+
+  const inlineCache = new WeakMap();
+  /** 元素是否是行内元素（行内元素里的文字属于外层的段落） */
+  function isInlineEl(el) {
+    if (inlineCache.has(el)) return inlineCache.get(el);
+    const tag = el.localName;
+    let inline = false;
+    if (INLINE_TAGS.has(tag) || tag.includes("-")) {
+      const d = getComputedStyle(el).display;
+      inline = d.startsWith("inline") || d === "contents";
+    }
+    inlineCache.set(el, inline);
+    return inline;
+  }
+
+  /** 文字所属的段落：往上找第一个不是行内元素的祖先 */
+  function blockOf(el) {
+    while (el && el !== document.body && el !== document.documentElement) {
+      if (!isInlineEl(el)) return el;
+      el = el.parentElement;
+    }
+    return null;
+  }
+
+  const normalize = (t) => t.replace(/\s+/g, " ").trim();
+
+  /** 段落文字是否值得翻译 */
+  function shouldTranslate(text) {
+    if (text.length < 2 || text.length > 5000) return false;
+    if (!/\p{L}/u.test(text)) return false; // 纯数字、符号
+    if (/^(https?:\/\/|www\.)\S+$/i.test(text)) return false; // 纯网址
+    if (/^[\w.+-]+@[\w-]+\.[\w.]+$/.test(text)) return false; // 纯邮箱
+    return !looksLike(text, settings.pageTarget); // 本来就是目标语言
+  }
+
+  /** 文字节点所在的「小块」：链接或 inline-block 元素（如导航栏里挨着的几个链接） */
+  function segmentOf(n, b) {
+    for (let e = n.parentElement; e && e !== b; e = e.parentElement) {
+      if (e.localName === "a" || getComputedStyle(e).display.startsWith("inline-")) return e;
+    }
+    return b;
+  }
+  /** 拼接段落文字：相邻文字分属不同链接/小块、交界处两边都是字母数字时补一个空格，避免 "HomeBlog" 粘在一起 */
+  function joinNodes(b, nodes) {
+    let out = "";
+    let prevSeg = null;
+    for (const n of nodes) {
+      const seg = segmentOf(n, b);
+      const v = n.nodeValue;
+      if (seg !== prevSeg && /[\p{L}\p{N}]$/u.test(out) && /^[\p{L}\p{N}]/u.test(v)) out += " ";
+      out += v;
+      prevSeg = seg;
+    }
+    return out;
+  }
+
+  /** 扫描一块区域，登记新段落；已登记但文字变了的段落重新翻译 */
+  function scan(rootEl) {
+    if (!rootEl || !rootEl.isConnected) return;
+    if (rootEl.nodeType !== 1) rootEl = rootEl.parentElement;
+    if (rootEl && isInlineEl(rootEl)) rootEl = blockOf(rootEl); // 从段落开始扫，才能拿到完整的段落文字
+    if (!rootEl || rootEl.closest(SKIP_SELECTOR)) return;
+
+    const owned = new Map(); // 段落 → 属于它的文字节点
+    const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) =>
+        n.nodeValue.trim() && !n.parentElement?.closest(SKIP_SELECTOR) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT,
+    });
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const b = blockOf(n.parentElement);
+      if (!b) continue;
+      if (!owned.has(b)) owned.set(b, []);
+      owned.get(b).push(n);
+    }
+
+    // 里面还套着其他段落的「混合块」：只取它自己的文字
+    const mixed = new Set();
+    for (const b of owned.keys()) {
+      for (let a = b.parentElement; a && a !== document.body; a = a.parentElement) {
+        if (owned.has(a)) mixed.add(a);
+      }
+    }
+
+    for (const [b, nodes] of owned) {
+      // 只拼接属于这个段落的文字节点（不含我们插入的译文），这样插入译文后段落「原文」不会变
+      const text = normalize(joinNodes(b, nodes));
+      if (mixed.has(b) && text.length < 20) continue;
+      const rec = page.records.get(b);
+      if (rec) {
+        if (rec.source === text) continue;
+        resetBlock(b); // 网页自己改了这段文字（如动态刷新），重新翻译
+      }
+      if (!shouldTranslate(text)) continue;
+      // 译文插在这段最后一个文字节点后面（混合块里不能插到子段落后面去）
+      let anchor = nodes.at(-1);
+      while (anchor.parentNode !== b) anchor = anchor.parentNode;
+      page.records.set(b, {
+        source: text,
+        el: null,
+        state: "waiting",
+        inline: text.length <= 25,
+        mixed: mixed.has(b),
+        anchor,
+        attempts: 0,
+      });
+      page.blocks.add(b);
+      page.io.observe(b);
+    }
+  }
+
+  function resetBlock(b) {
+    const rec = page.records.get(b);
+    if (rec?.el) rec.el.remove();
+    unhide(b);
+    page.records.delete(b);
+    page.io?.unobserve(b);
+  }
+
+  // ── 译文元素与样式 ──
+
+  const PAGE_CSS = `
+    dst-trans { display: block; margin: .3em 0 .1em; }
+    dst-trans[data-inline] { display: inline; margin: 0 0 0 .45em; }
+    dst-trans.dst-loading { opacity: .45; }
+    dst-trans.dst-failed { opacity: .7; cursor: pointer; text-decoration: underline dotted; }
+    dst-trans.dst-s-gray { opacity: .7; }
+    dst-trans.dst-s-underline { text-decoration: underline dashed; text-decoration-thickness: 1px; text-underline-offset: .25em; }
+    dst-trans.dst-s-highlight { background: rgba(255, 214, 0, .28); border-radius: 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+    .dst-only { font-size: 0 !important; }
+    .dst-only > :not(dst-trans, img, picture) { display: none !important; }
+    .dst-only > dst-trans { display: inline !important; margin: 0 !important; font-size: var(--dst-fs); line-height: var(--dst-lh); }
+    .dst-only::marker { font-size: var(--dst-fs); }
+  `;
+  function ensurePageStyle() {
+    if (document.getElementById("dst-page-style")) return;
+    const st = document.createElement("style");
+    st.id = "dst-page-style";
+    st.textContent = PAGE_CSS;
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  /** 按当前设置（样式、双语/仅译文）装饰一个段落的译文 */
+  function applyLook(b, rec) {
+    const el = rec.el;
+    if (!el) return;
+    el.className = el.className.replace(/\bdst-s-\w+/g, "").trim();
+    if (settings.pageStyle !== "plain") el.classList.add(`dst-s-${settings.pageStyle}`);
+    // 混合块里还有别的段落，隐藏原文会连它们一起藏掉，所以始终双语显示
+    const only = settings.pageDisplay === "translationOnly" && rec.state === "done" && !rec.mixed;
+    if (only && !b.classList.contains("dst-only")) {
+      // 父元素字号设为 0 来隐藏原文里的裸文字，所以译文（和列表的圆点）要带上原来的字号和行高
+      const cs = getComputedStyle(b);
+      b.style.setProperty("--dst-fs", cs.fontSize);
+      b.style.setProperty("--dst-lh", cs.lineHeight);
+      b.classList.add("dst-only");
+    } else if (!only && b.classList.contains("dst-only")) {
+      unhide(b);
+    }
+  }
+  function unhide(b) {
+    b.classList.remove("dst-only");
+    b.style.removeProperty("--dst-fs");
+    b.style.removeProperty("--dst-lh");
+    if (b.getAttribute("style") === "") b.removeAttribute("style"); // 还原时不留下空的 style 属性
+  }
+
+  function placeholder(b, rec) {
+    if (!rec.el) {
+      rec.el = document.createElement("dst-trans");
+      rec.el.className = "notranslate";
+      rec.el.setAttribute("translate", "no");
+      if (rec.inline) rec.el.setAttribute("data-inline", "");
+      if (rec.anchor?.parentNode === b) rec.anchor.after(rec.el);
+      else b.appendChild(rec.el);
+    }
+    rec.el.classList.add("dst-loading");
+    rec.el.classList.remove("dst-failed");
+    rec.el.textContent = "⋯";
+    applyLook(b, rec);
+  }
+
+  function renderDone(b, text) {
+    const rec = page.records.get(b);
+    if (!rec || !rec.el) return;
+    if (!text || normalize(text) === rec.source) {
+      // 不需要翻译（模型原样返回）
+      rec.el.remove();
+      rec.el = null;
+      rec.state = "skipped";
+    } else {
+      rec.el.textContent = text;
+      rec.el.classList.remove("dst-loading", "dst-failed");
+      rec.state = "done";
+      applyLook(b, rec);
+    }
+    page.done++;
+    updatePill();
+  }
+
+  function renderFailed(b) {
+    const rec = page.records.get(b);
+    if (!rec || !rec.el) return;
+    rec.state = "failed";
+    rec.el.classList.remove("dst-loading");
+    rec.el.classList.add("dst-failed");
+    rec.el.textContent = "⚠ 翻译失败，点击重试";
+    rec.el.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      rec.el.onclick = null;
+      page.stopped = false; // 比如刚填好 Key，点重试就恢复发送
+      enqueue(b);
+    };
+    page.done++;
+    updatePill();
+  }
+
+  // ── 排队与分批请求 ──
+
+  function enqueue(b) {
+    const rec = page.records.get(b);
+    if (!rec || !page.active) return;
+    rec.state = "queued";
+    placeholder(b, rec);
+    page.queue.push(b);
+    page.total++;
+    updatePill();
+    scheduleFlush();
+  }
+
+  function scheduleFlush() {
+    if (page.flushTimer) return;
+    page.flushTimer = setTimeout(() => {
+      page.flushTimer = null;
+      flush();
+    }, 60);
+  }
+
+  function flush() {
+    while (page.active && !page.stopped && page.inflight < MAX_INFLIGHT && page.queue.length) {
+      const batch = [];
+      let chars = 0;
+      while (page.queue.length && batch.length < BATCH_MAX_ITEMS) {
+        const b = page.queue[0];
+        const rec = page.records.get(b);
+        if (!rec || !b.isConnected) {
+          page.queue.shift();
+          page.done++;
+          continue;
+        }
+        if (batch.length && chars + rec.source.length > BATCH_MAX_CHARS) break;
+        page.queue.shift();
+        batch.push(b);
+        chars += rec.source.length;
+      }
+      if (batch.length) sendBatch(batch);
+    }
+  }
+
+  function sendBatch(batch) {
+    let port;
+    try {
+      port = chrome.runtime.connect({ name: "translate" });
+    } catch {
+      return stopWithError("扩展已更新，请刷新页面后再用");
+    }
+    page.inflight++;
+    page.jobs.add(port);
+    const got = new Set();
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      page.inflight--;
+      page.jobs.delete(port);
+      try {
+        port.disconnect();
+      } catch {}
+      if (page.active) flush();
+      updatePill();
+    };
+    port.onMessage.addListener((msg) => {
+      if (!page.active) return;
+      if (msg.type === "item") {
+        got.add(msg.i);
+        renderDone(batch[msg.i], msg.text);
+      } else if (msg.type === "done") {
+        // 模型漏掉的段落：单独重试一次，还不行就标记失败
+        for (const i of msg.missing || []) {
+          const b = batch[i];
+          const rec = page.records.get(b);
+          if (!rec) continue;
+          if (rec.attempts++ < 1) {
+            page.done++;
+            enqueue(b);
+          } else renderFailed(b);
+        }
+        finish();
+      } else if (msg.type === "error") {
+        batch.forEach((b, i) => !got.has(i) && renderFailed(b));
+        finish();
+        if (msg.needKey) stopWithError(msg.message, true);
+        else showPill(`部分段落翻译失败：${msg.message}`, { error: true });
+      }
+    });
+    port.onDisconnect.addListener(() => {
+      if (finished) return;
+      batch.forEach((b, i) => !got.has(i) && page.records.get(b)?.state === "queued" && renderFailed(b));
+      finish();
+    });
+    port.postMessage({ type: "batch", items: batch.map((b) => page.records.get(b).source), to: settings.pageTarget });
+  }
+
+  function stopWithError(message, needKey = false) {
+    page.stopped = true;
+    for (const b of page.queue) renderFailed(b);
+    page.queue = [];
+    showPill(message, { error: true, needKey });
+  }
+
+  // ── 右下角进度提示 ──
+
+  let pillEl = null;
+  let pillTimer = null;
+  function showPill(text, { error = false, needKey = false, spin = false, sticky = false } = {}) {
+    clearTimeout(pillTimer);
+    if (!pillEl) {
+      pillEl = el("div", "layer pill");
+      ui().appendChild(pillEl);
+    }
+    pillEl.className = "layer pill" + (error ? " error" : "");
+    pillEl.textContent = "";
+    if (spin) pillEl.appendChild(el("span", "spin"));
+    pillEl.appendChild(el("span", "", text));
+    if (needKey) {
+      const link = el("span", "link", "去设置");
+      link.addEventListener("click", openOptions);
+      pillEl.appendChild(link);
+    }
+    if (!sticky && !spin) pillTimer = setTimeout(hidePill, error ? 6000 : 1500);
+  }
+  function hidePill() {
+    clearTimeout(pillTimer);
+    pillEl?.remove();
+    pillEl = null;
+  }
+  function updatePill() {
+    if (!page.active || page.stopped) return;
+    if (page.inflight || page.queue.length) {
+      showPill(`网页翻译中 ${Math.min(page.done, page.total)}/${page.total}`, { spin: true });
+    } else if (pillEl && !pillEl.classList.contains("error")) {
+      showPill(`已翻译 ${page.done} 段`);
+    }
+  }
+
+  // ── 开始 / 还原 ──
+
+  function startPage() {
+    if (page.active || !IS_TOP || !document.body) return;
+    Object.assign(page, { active: true, stopped: false, queue: [], done: 0, total: 0 });
+    ensurePageStyle();
+    page.io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          page.io.unobserve(e.target);
+          if (page.records.get(e.target)?.state === "waiting") enqueue(e.target);
+        }
+      },
+      { rootMargin: "600px 0px 600px 0px" } // 提前一屏开始翻译，滚动时基本看不到等待
+    );
+    scan(document.body);
+
+    // 跟进网页动态加载/修改的内容
+    let pending = new Set();
+    let timer = null;
+    page.mo = new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        const t = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+        if (!t || t.closest("dst-trans, dst-translator-ui")) continue;
+        if (m.type === "childList") {
+          const ours = [...m.addedNodes, ...m.removedNodes].every((n) => n.localName === "dst-trans");
+          if (ours && (m.addedNodes.length || m.removedNodes.length)) continue;
+          m.addedNodes.forEach((n) => {
+            if (n.nodeType === 1) pending.add(isInlineEl(n) ? blockOf(n) : n);
+            else if (n.nodeType === 3 && n.parentElement) pending.add(blockOf(n.parentElement));
+          });
+        }
+        pending.add(blockOf(t) || t);
+      }
+      if (!timer)
+        timer = setTimeout(() => {
+          timer = null;
+          const roots = pending;
+          pending = new Set();
+          if (!page.active) return;
+          for (const b of page.blocks) if (!b.isConnected) (page.blocks.delete(b), page.records.delete(b));
+          roots.forEach((r) => scan(r));
+        }, 400);
+    });
+    page.mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+    updatePill();
+    if (!page.total) showPill("网页翻译已开启，滚动时自动翻译");
+  }
+
+  function restorePage() {
+    if (!page.active) return;
+    page.active = false;
+    page.io?.disconnect();
+    page.mo?.disconnect();
+    clearTimeout(page.flushTimer);
+    page.flushTimer = null;
+    for (const port of page.jobs) {
+      try {
+        port.disconnect();
+      } catch {}
+    }
+    page.jobs.clear();
+    page.inflight = 0;
+    page.queue = [];
+    for (const b of page.blocks) resetBlock(b);
+    page.blocks.clear();
+    showPill("已显示原文");
+  }
+
+  const togglePage = () => (page.active ? restorePage() : startPage());
+
+  // 设置变化：显示方式、样式立即生效；目标语言变了就重新翻译
+  settingsListeners.push((changes) => {
+    if (!page.active) return;
+    if (changes.pageTarget) {
+      restorePage();
+      startPage();
+      return;
+    }
+    if (changes.pageDisplay || changes.pageStyle) {
+      for (const b of page.blocks) {
+        const rec = page.records.get(b);
+        if (rec) applyLook(b, rec);
+      }
+    }
+  });
+
+  if (IS_TOP) {
+    // 快捷面板发来的指令
+    chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+      if (msg?.type === "page:state") {
+        sendResponse({ active: page.active, host: location.hostname });
+      } else if (msg?.type === "page:toggle") {
+        togglePage();
+        sendResponse({ active: page.active, host: location.hostname });
+      }
+    });
+
+    // 自动翻译的网站
+    const autoSites = () =>
+      settings.pageAutoSites
+        .split(/[\s,]+/)
+        .map((h) => h.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, ""))
+        .filter(Boolean);
+    settingsReady.then(() => {
+      const host = location.hostname.toLowerCase();
+      if (autoSites().some((h) => host === h || host.endsWith("." + h))) startPage();
+    });
+
+    // Alt/Option + A：翻译 / 还原当前网页
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        if (!settings.pageShortcut || !e.altKey || e.code !== "KeyA" || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        if (isEditableTarget(getDeepActiveElement())) return; // 在输入框里不抢快捷键
+        e.preventDefault();
+        e.stopPropagation();
+        togglePage();
+      },
+      true
+    );
+  }
 })();

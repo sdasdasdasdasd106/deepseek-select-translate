@@ -1,5 +1,5 @@
 import { loadSettings } from "./lib/settings.js";
-import { buildMessages, streamChat, isDeepSeekApi } from "./lib/llm.js";
+import { buildMessages, buildBatchMessages, extractTagged, streamChat, isDeepSeekApi } from "./lib/llm.js";
 import { addRecord, estimateTokens } from "./lib/usage.js";
 
 // 点击工具栏图标会弹出 popup.html（快捷面板），设置后台是 options.html
@@ -64,11 +64,75 @@ async function chatAndRecord({ s, messages, scene, signal, onDelta }) {
   }
 }
 
+// ───────────────────────── 网页全文翻译（分批） ─────────────────────────
+
+// 段落级缓存：同一段文字（同样的设置下）翻译过就不再请求
+const pageCache = new Map();
+const PAGE_CACHE_MAX = 3000;
+
+/**
+ * 一批段落：先查缓存，剩下的合成一次请求；模型每输出完一段就立刻回传，网页上逐段出现。
+ *   ← { type: "item", i, text } …  { type: "done", missing: [没拿到译文的下标] }
+ */
+async function handleBatch({ items, to }, post, signal) {
+  const s = await loadSettings();
+  if (!s.apiKey) {
+    post({ type: "error", needKey: true, message: "还没有填写 DeepSeek API Key" });
+    return;
+  }
+  const persona = s.persona?.useInSelection ? [s.persona.profile, s.persona.glossary] : null;
+  const keyOf = (t) => JSON.stringify([s.baseUrl, s.model, to, persona, s.pageExtraPrompt, t]);
+
+  const todo = [];
+  items.forEach((t, i) => {
+    const hit = pageCache.get(keyOf(t));
+    if (hit !== undefined) post({ type: "item", i, text: hit });
+    else todo.push(i);
+  });
+  if (!todo.length) {
+    recordUsage({ scene: "page", localHit: true });
+    post({ type: "done", missing: [] });
+    return;
+  }
+
+  const messages = buildBatchMessages({
+    items: todo.map((i) => items[i]),
+    to,
+    persona: s.persona,
+    extra: s.pageExtraPrompt,
+  });
+  let buffer = "";
+  const sent = new Set();
+  const emit = () => {
+    for (const [n, text] of extractTagged(buffer)) {
+      if (sent.has(n) || n < 1 || n > todo.length) continue;
+      sent.add(n);
+      const i = todo[n - 1];
+      pageCache.set(keyOf(items[i]), text);
+      if (pageCache.size > PAGE_CACHE_MAX) pageCache.delete(pageCache.keys().next().value);
+      post({ type: "item", i, text });
+    }
+  };
+  await chatAndRecord({
+    s,
+    messages,
+    scene: "page",
+    signal,
+    onDelta: (d) => {
+      buffer += d;
+      if (d.includes(">")) emit(); // 只在可能刚闭合一个标签时解析
+    },
+  });
+  emit();
+  post({ type: "done", missing: todo.filter((_, k) => !sent.has(k + 1)) });
+}
+
 // ───────────────────────── 翻译 ─────────────────────────
 
 /**
  * 内容脚本 / 设置后台通过 port 发起翻译：
  *   → { type: "translate", text, to, mode, context, source }   source: "page"（默认）或 "playground"
+ *   → { type: "batch", items, to }   网页全文翻译，见 handleBatch
  *   ← { type: "delta", text } …  { type: "done", text }  或  { type: "error", message, needKey }
  * 页面关掉弹窗时 port 断开，请求随之取消。
  */
@@ -85,7 +149,16 @@ chrome.runtime.onConnect.addListener((port) => {
     }
   };
 
-  port.onMessage.addListener(async ({ type, text, to, mode, context = "", source = "page" }) => {
+  port.onMessage.addListener(async (msg) => {
+    if (msg.type === "batch") {
+      try {
+        await handleBatch(msg, post, controller.signal);
+      } catch (err) {
+        if (err.name !== "AbortError") post({ type: "error", message: err.message || String(err) });
+      }
+      return;
+    }
+    const { type, text, to, mode, context = "", source = "page" } = msg;
     if (type !== "translate") return;
     const scene = source === "playground" ? "playground" : mode;
     try {

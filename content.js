@@ -173,25 +173,30 @@
     .pill.error { color: var(--err); }
     .pill .spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; flex: none; }
     @keyframes spin { to { transform: rotate(360deg); } }
-    .ball-wrap { right: 0; width: 40px; height: 36px; user-select: none; -webkit-user-select: none; }
+    .ball-wrap { right: 0; width: 44px; height: 40px; user-select: none; -webkit-user-select: none; }
     .ball {
-      position: relative; width: 40px; height: 36px; padding: 0 0 0 2px; border: 1px solid var(--line); border-right: 0;
-      border-radius: 18px 0 0 18px; background: var(--bg); color: var(--accent); box-shadow: 0 2px 10px rgba(0,0,0,.15);
+      position: relative; width: 44px; height: 40px; padding: 0 0 0 2px; border: 0;
+      border-radius: 20px 0 0 20px; background: var(--accent); color: #fff; box-shadow: 0 3px 12px rgba(40, 70, 200, .35);
       cursor: pointer; display: flex; align-items: center; justify-content: center;
-      font-family: inherit; font-size: 15px; font-weight: 700; line-height: 1; touch-action: none; opacity: .75; transform: translateX(10px);
-      transition: transform .15s, opacity .15s, background .15s, color .15s;
+      font-family: inherit; font-size: 17px; font-weight: 700; line-height: 1; touch-action: none;
+      opacity: .92; transition: opacity .15s, background .15s, box-shadow .15s;
     }
-    .ball-wrap:hover .ball, .ball-wrap.open .ball, .ball:focus-visible, .ball.busy, .ball.dragging { transform: none; opacity: 1; }
+    .ball-wrap:hover .ball, .ball-wrap.open .ball, .ball:focus-visible, .ball.busy, .ball.dragging { opacity: 1; box-shadow: 0 4px 16px rgba(40, 70, 200, .45); }
     .ball:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .ball.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+    /* 已翻译：深一点的底色 + 左上角绿点 */
+    .ball.on { background: var(--accent-strong); }
+    .ball.on::after {
+      content: ""; position: absolute; top: 5px; left: 8px; width: 8px; height: 8px; border-radius: 50%;
+      background: #2fbf71; box-shadow: 0 0 0 2px var(--accent-strong);
+    }
     .ball.dragging { cursor: grabbing; }
     .ball .ring {
-      position: absolute; left: 5px; top: 2px; width: 30px; height: 30px; border-radius: 50%;
-      border: 2px solid transparent; border-top-color: currentColor; animation: spin .8s linear infinite; display: none;
+      position: absolute; left: 7px; top: 4px; width: 32px; height: 32px; border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, .35); border-top-color: #fff; animation: spin .8s linear infinite; display: none;
     }
     .ball.busy .ring { display: block; }
     .ball-menu {
-      position: absolute; right: 48px; width: 212px; padding: 6px; display: flex; flex-direction: column; gap: 2px;
+      position: absolute; right: 52px; width: 212px; padding: 6px; display: flex; flex-direction: column; gap: 2px;
       background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 10px;
       box-shadow: 0 8px 28px rgba(0,0,0,.18); font-size: 13px;
     }
@@ -219,9 +224,9 @@
     .foot { display: flex; gap: 2px; }
     .foot .mi { justify-content: center; color: var(--muted); font-size: 12px; padding: 5px 4px; }
     @media print { .ball-wrap { display: none !important; } }
-    .root { --bg: #fff; --fg: #1f2328; --muted: #656d76; --line: #d8dee4; --hover: #f3f4f6; --accent: #4d6bfe; --err: #cf222e; }
+    .root { --bg: #fff; --fg: #1f2328; --muted: #656d76; --line: #d8dee4; --hover: #f3f4f6; --accent: #4d6bfe; --accent-strong: #2f4bd6; --err: #cf222e; }
     @media (prefers-color-scheme: dark) {
-      .root { --bg: #1f2328; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --hover: #2d333b; --accent: #7d95ff; --err: #ff7b72; }
+      .root { --bg: #1f2328; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --hover: #2d333b; --accent: #7d95ff; --accent-strong: #4d6bfe; --err: #ff7b72; }
     }
   `;
 
@@ -1182,7 +1187,7 @@
 
   const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
   const SHORTCUT_LABEL = IS_MAC ? "⌥A" : "Alt+A";
-  const BALL_H = 36;
+  const BALL_H = 40;
 
   let ballWrap = null;
   let ballEl = null;

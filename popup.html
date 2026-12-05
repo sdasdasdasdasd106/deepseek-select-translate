@@ -5,113 +5,174 @@
   <title>快捷设置</title>
   <style>
     :root {
-      --bg: #fff; --fg: #1f2328; --muted: #656d76; --line: #e1e4e8; --soft: #f5f6f8;
-      --accent: #4d6bfe; --warn-bg: #fff8c5; --warn: #7d5a00;
+      --bg: #f3f5fb; --card: #fff; --fg: #1a1d2e; --muted: #6b7186; --line: #e5e8f0; --line-strong: #d3d8e4; --field: #f7f8fc;
+      --accent: #4d6bfe; --accent-soft: #eef1ff; --accent-ink: #3550e0;
+      --grad: linear-gradient(135deg, #4d6bfe 0%, #7b61ff 55%, #a855f7 100%);
+      --warn-bg: #fff4e0; --warn: #9a5b00;
+      --shadow: 0 1px 2px rgba(23, 30, 70, .04), 0 4px 14px rgba(23, 30, 70, .06);
       color-scheme: light;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #1b1f24; --fg: #e6edf3; --muted: #9198a1; --line: #30363d; --soft: #111418;
-        --accent: #7d95ff; --warn-bg: #3b2e05; --warn: #e3b341;
+        --bg: #0d1017; --card: #161a24; --fg: #e8ebf4; --muted: #9aa1b6; --line: #252a37; --line-strong: #343a4a; --field: #11141c;
+        --accent: #7d95ff; --accent-soft: rgba(125, 149, 255, .14); --accent-ink: #9fb0ff;
+        --warn-bg: rgba(251, 191, 36, .12); --warn: #fbbf24;
+        --shadow: 0 6px 18px rgba(0, 0, 0, .3);
         color-scheme: dark;
       }
     }
     * { box-sizing: border-box; }
-    body { margin: 0; width: 320px; background: var(--bg); color: var(--fg); font: 13px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
-    header { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
-    .logo { width: 26px; height: 26px; border-radius: 7px; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; }
-    header strong { flex: 1; font-size: 14px; }
-    .warn { margin: 10px 14px 0; padding: 8px 10px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); }
-    .warn a { color: inherit; font-weight: 600; }
-    .group { padding: 10px 14px; border-bottom: 1px solid var(--line); }
-    .group:last-of-type { border-bottom: 0; }
-    .group-title { color: var(--muted); font-size: 12px; margin-bottom: 6px; display: flex; justify-content: space-between; }
-    .group-title a { color: var(--accent); text-decoration: none; }
-    .switch-row { display: flex; align-items: center; justify-content: space-between; padding: 4px 0; cursor: pointer; }
-    .switch { position: relative; width: 34px; height: 20px; flex: none; }
-    .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
-    .switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--line); transition: background .15s; pointer-events: none; }
-    .switch span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
-    .switch input:checked + span { background: var(--accent); }
-    .switch input:checked + span::after { transform: translateX(14px); }
-    .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
-    select { width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--fg); font: inherit; }
-    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .two label span { display: block; color: var(--muted); font-size: 12px; margin-bottom: 3px; }
-    .usage { display: flex; gap: 14px; align-items: baseline; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--soft); color: var(--muted); text-decoration: none; font-size: 12px; }
-    .usage strong { color: var(--fg); font-size: 13px; font-variant-numeric: tabular-nums; }
-    .usage-more { margin-left: auto; color: var(--accent); }
-    footer { padding: 10px 14px 14px; }
-    .page-btn { margin-bottom: 8px; }
-    .page-btn.on { background: transparent; color: var(--fg); border: 1px solid var(--line); }
-    .page-btn:disabled { opacity: .5; cursor: default; }
-    .check-row { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    body { margin: 0; width: 330px; background: var(--bg); color: var(--fg); font: 13px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; -webkit-font-smoothing: antialiased; }
+    .ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
     [hidden] { display: none !important; }
-    .check-row strong { font-weight: 600; word-break: break-all; }
+
+    /* ── 顶部：渐变色标题栏 + 花费 ── */
+    .hero { position: relative; padding: 14px 14px 16px; background: var(--grad); color: #fff; overflow: hidden; }
+    .hero::after { content: ""; position: absolute; right: -40px; top: -60px; width: 170px; height: 170px; border-radius: 50%; background: rgba(255, 255, 255, .1); pointer-events: none; }
+    .top { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; }
+    .logo { width: 30px; height: 30px; border-radius: 9px; background: rgba(255, 255, 255, .22); display: grid; place-items: center; font-weight: 700; font-size: 15px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3); }
+    .top strong { flex: 1; font-size: 14.5px; letter-spacing: .2px; }
+    .icon-btn { width: 30px; height: 30px; border-radius: 9px; border: 0; padding: 0; display: grid; place-items: center; background: rgba(255, 255, 255, .16); color: #fff; cursor: pointer; transition: background .15s; }
+    .icon-btn:hover { background: rgba(255, 255, 255, .28); }
+    .stats { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-top: 12px; text-decoration: none; color: inherit; }
+    .stat { padding: 7px 10px; border-radius: 10px; background: rgba(255, 255, 255, .15); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18); }
+    .stat span { display: block; font-size: 11px; opacity: .85; }
+    .stat strong { font-size: 15px; font-variant-numeric: tabular-nums; }
+    .stats .more { display: flex; align-items: center; gap: 2px; font-size: 12px; opacity: .9; }
+    .stats:hover .more { opacity: 1; text-decoration: underline; }
+
+    .warn { display: flex; gap: 8px; align-items: center; margin: 10px 10px 0; padding: 8px 11px; border-radius: 10px; background: var(--warn-bg); color: var(--warn); }
+    .warn a { color: inherit; font-weight: 600; margin-left: auto; white-space: nowrap; }
+
+    /* ── 卡片 ── */
+    .body { padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; box-shadow: var(--shadow); }
+    .card-title { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+    .card-title a { color: var(--accent); text-decoration: none; }
+    .card-title a:hover { text-decoration: underline; }
+
+    .page-btn {
+      width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px; border: 0; border-radius: 11px;
+      background: var(--grad); color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+      box-shadow: 0 6px 16px rgba(77, 107, 254, .32); transition: filter .15s, transform .12s;
+    }
+    .page-btn .ic { width: 17px; height: 17px; }
+    .page-btn:hover { filter: brightness(1.06); }
+    .page-btn:active { transform: translateY(1px); }
+    .page-btn.on { background: var(--card); color: var(--fg); box-shadow: inset 0 0 0 1px var(--line-strong); }
+    .page-btn.on .ic { color: var(--accent); }
+    .page-btn:disabled { opacity: .5; cursor: default; filter: none; transform: none; }
+    .page-extra:not(:empty) { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
     .hint { color: var(--muted); font-size: 12px; }
-    button { width: 100%; padding: 8px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    .hint a { color: var(--accent); }
+    .hint kbd { font: 11px ui-monospace, Menlo, monospace; padding: 0 4px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--field); }
+
+    /* 开关行 */
+    .row { display: flex; align-items: center; gap: 10px; padding: 6px 2px; cursor: pointer; border-radius: 8px; }
+    .row .label { flex: 1; min-width: 0; }
+    .row .label small { display: block; color: var(--muted); font-size: 11.5px; }
+    .row .label strong { font-weight: 600; word-break: break-all; }
+    .chip { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; flex: none; background: var(--accent-soft); color: var(--accent); }
+    .chip.green { background: rgba(22, 163, 74, .12); color: #16a34a; }
+    .chip.amber { background: rgba(217, 119, 6, .12); color: #d97706; }
+    .chip.violet { background: rgba(139, 92, 246, .13); color: #8b5cf6; }
+    .switch { position: relative; width: 36px; height: 21px; flex: none; }
+    .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+    .switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--line-strong); transition: background .18s; pointer-events: none; }
+    .switch span::after { content: ""; position: absolute; top: 2.5px; left: 2.5px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .18s; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); }
+    .switch input:checked + span { background: var(--grad); }
+    .switch input:checked + span::after { transform: translateX(15px); }
+    .switch input:focus-visible + span { box-shadow: 0 0 0 3px var(--accent-soft); }
+    .divider { height: 1px; background: var(--line); margin: 4px 0; }
+
+    select {
+      width: 100%; padding: 7px 28px 7px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--field); color: var(--fg); font: inherit; cursor: pointer;
+      -webkit-appearance: none; appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a90a6' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 9px center;
+    }
+    select:hover { border-color: var(--line-strong); }
+    select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .two label span { display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+
+    footer { padding: 0 10px 12px; }
+    .open-btn {
+      width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 9px; border-radius: 11px;
+      border: 1px solid var(--line); background: var(--card); color: var(--fg); font: inherit; font-weight: 500; cursor: pointer; box-shadow: var(--shadow);
+    }
+    .open-btn .ic { color: var(--accent); }
+    .open-btn:hover { border-color: var(--line-strong); }
   </style>
 </head>
 <body>
-  <header>
-    <span class="logo">译</span>
-    <strong>DeepSeek 翻译</strong>
-  </header>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></symbol><symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4.5"/><path d="m11.3 11.7 8.2-8.2M16.5 6.5l2.5 2.5M14 9l2 2"/></symbol><symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></symbol><symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></symbol><symbol id="i-captions" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M6.5 11h3M12.5 11h5M6.5 15h7M16 15h1.5"/></symbol><symbol id="i-cursor" viewBox="0 0 24 24"><path d="M5 4h14M5 20h14M12 4v16"/><path d="M8 8.5h8v7H8z" opacity=".35"/></symbol><symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M7.5 14h9"/></symbol><symbol id="i-chart" viewBox="0 0 24 24"><path d="M3.5 20.5h17"/><path d="M6.5 16.5v-4M11 16.5V7.5M15.5 16.5v-6M20 16.5V4.5" /></symbol><symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .9-1 1.5v.6M12 16.8h.01"/></symbol><symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5 13.9 9 19.5 11 13.9 13 12 18.5 10.1 13 4.5 11 10.1 9Z"/><path d="M19 3v3M17.5 4.5h3"/></symbol><symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><rect x="4" y="8" width="16" height="11" rx="2.5"/><path d="M16 13.5h.01"/></symbol><symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></symbol><symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol><symbol id="i-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8.5 10.5h7"/></symbol></svg>
 
-  <a href="#" class="usage" data-open="usage" title="查看用量统计">
-    <span>今天 <strong id="costToday">¥0</strong></span>
-    <span>本月 <strong id="costMonth">¥0</strong></span>
-    <span class="usage-more">用量 ›</span>
-  </a>
-
-  <div id="keyWarn" class="warn" hidden>还没有填写 API Key，翻译不能用。<a href="#" data-open="api">去填写</a></div>
-
-  <div class="group">
-    <button type="button" id="pageToggle" class="page-btn" disabled>翻译此页</button>
-    <label class="check-row" id="autoRow" hidden>
-      <input id="pageAuto" type="checkbox" /> <span>总是翻译 <strong id="pageHost"></strong></span>
-    </label>
-    <div id="pageHint" class="hint" hidden></div>
-    <div id="ballHiddenRow" class="hint" hidden>悬浮球已在这个网站隐藏 · <a href="#" id="ballShowHere">恢复显示</a></div>
+  <div class="hero">
+    <div class="top">
+      <span class="logo">译</span>
+      <strong>DeepSeek 翻译</strong>
+      <button type="button" class="icon-btn" data-open="overview" title="打开设置后台" aria-label="打开设置后台"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg></button>
+    </div>
+    <a href="#" class="stats" data-open="usage" title="查看用量统计">
+      <div class="stat"><span>今天花费</span><strong id="costToday">¥0</strong></div>
+      <div class="stat"><span>本月花费</span><strong id="costMonth">¥0</strong></div>
+      <span class="more">用量<svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></span>
+    </a>
   </div>
 
-  <div class="group">
-    <label class="switch-row">
-      <span>划词翻译</span>
-      <span class="switch"><input id="selectionEnabled" type="checkbox" /><span></span></span>
-    </label>
-    <label class="switch-row">
-      <span>输入框翻译（三下空格）</span>
-      <span class="switch"><input id="inputEnabled" type="checkbox" /><span></span></span>
-    </label>
-    <label class="switch-row">
-      <span>网页悬浮球</span>
-      <span class="switch"><input id="ballEnabled" type="checkbox" /><span></span></span>
-    </label>
-  </div>
+  <div id="keyWarn" class="warn" hidden><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg> 还没有填写 API Key，翻译不能用。<a href="#" data-open="api">去填写 ›</a></div>
 
-  <div class="group">
-    <div class="group-title"><span>人设</span><a href="#" data-open="persona">编辑人设</a></div>
-    <select id="persona" aria-label="当前人设"></select>
-  </div>
+  <div class="body">
+    <div class="card">
+      <button type="button" id="pageToggle" class="page-btn" disabled><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><span id="pageToggleText">翻译此页</span></button>
+      <div class="page-extra">
+        <label class="row" id="autoRow" hidden>
+          <span class="label">总是翻译 <strong id="pageHost"></strong></span>
+          <span class="switch"><input id="pageAuto" type="checkbox" /><span></span></span>
+        </label>
+        <div id="pageHint" class="hint" hidden></div>
+        <div id="ballHiddenRow" class="hint" hidden>悬浮球已在这个网站隐藏 · <a href="#" id="ballShowHere">恢复显示</a></div>
+      </div>
+    </div>
 
-  <div class="group">
-    <div class="group-title"><span>输入框翻译</span></div>
-    <div class="two">
-      <label><span>翻译成</span><select id="inputTarget"></select></label>
-      <label><span>语气</span>
-        <select id="inputStyle">
-          <option value="natural">自然地道</option>
-          <option value="formal">正式礼貌</option>
-          <option value="casual">轻松口语</option>
-          <option value="concise">简洁有力</option>
-        </select>
+    <div class="card">
+      <label class="row">
+        <span class="chip green"><svg class="ic" aria-hidden="true"><use href="#i-cursor"/></svg></span>
+        <span class="label">划词翻译<small>选中文字点「译」或 Alt/Option + S</small></span>
+        <span class="switch"><input id="selectionEnabled" type="checkbox" /><span></span></span>
       </label>
+      <label class="row">
+        <span class="chip amber"><svg class="ic" aria-hidden="true"><use href="#i-keyboard"/></svg></span>
+        <span class="label">输入框翻译<small>写完连按三下空格</small></span>
+        <span class="switch"><input id="inputEnabled" type="checkbox" /><span></span></span>
+      </label>
+      <label class="row">
+        <span class="chip"><svg class="ic" aria-hidden="true"><use href="#i-ball"/></svg></span>
+        <span class="label">网页悬浮球<small>网页右侧的「译」按钮</small></span>
+        <span class="switch"><input id="ballEnabled" type="checkbox" /><span></span></span>
+      </label>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>人设</span><a href="#" data-open="persona">编辑人设</a></div>
+      <select id="persona" aria-label="当前人设"></select>
+      <div class="two">
+        <label><span>输入框翻译成</span><select id="inputTarget"></select></label>
+        <label><span>语气</span>
+          <select id="inputStyle">
+            <option value="natural">自然地道</option>
+            <option value="formal">正式礼貌</option>
+            <option value="casual">轻松口语</option>
+            <option value="concise">简洁有力</option>
+          </select>
+        </label>
+      </div>
     </div>
   </div>
 
   <footer>
-    <button type="button" data-open="overview">打开设置后台</button>
+    <button type="button" class="open-btn" data-open="overview"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg> 打开设置后台</button>
   </footer>
 
   <script type="module" src="popup.js"></script>

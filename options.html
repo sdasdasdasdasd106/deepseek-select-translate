@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="options.css" />
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></symbol><symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4.5"/><path d="m11.3 11.7 8.2-8.2M16.5 6.5l2.5 2.5M14 9l2 2"/></symbol><symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></symbol><symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></symbol><symbol id="i-captions" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M6.5 11h3M12.5 11h5M6.5 15h7M16 15h1.5"/></symbol><symbol id="i-cursor" viewBox="0 0 24 24"><path d="M5 4h14M5 20h14M12 4v16"/><path d="M8 8.5h8v7H8z" opacity=".35"/></symbol><symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M7.5 14h9"/></symbol><symbol id="i-chart" viewBox="0 0 24 24"><path d="M3.5 20.5h17"/><path d="M6.5 16.5v-4M11 16.5V7.5M15.5 16.5v-6M20 16.5V4.5" /></symbol><symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .9-1 1.5v.6M12 16.8h.01"/></symbol><symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5 13.9 9 19.5 11 13.9 13 12 18.5 10.1 13 4.5 11 10.1 9Z"/><path d="M19 3v3M17.5 4.5h3"/></symbol><symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><rect x="4" y="8" width="16" height="11" rx="2.5"/><path d="M16 13.5h.01"/></symbol><symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></symbol><symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol><symbol id="i-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8.5 10.5h7"/></symbol></svg>
   <div class="app">
     <aside class="sidebar">
       <div class="brand">
@@ -17,15 +18,15 @@
         </div>
       </div>
       <nav>
-        <a href="#overview" data-nav="overview">概览 &amp; 试一试</a>
-        <a href="#api" data-nav="api">DeepSeek 接口</a>
-        <a href="#persona" data-nav="persona">人设 &amp; 术语表</a>
-        <a href="#page" data-nav="page">网页翻译</a>
-        <a href="#subtitle" data-nav="subtitle">视频字幕</a>
-        <a href="#selection" data-nav="selection">划词翻译</a>
-        <a href="#input" data-nav="input">输入框翻译</a>
-        <a href="#usage" data-nav="usage">用量统计</a>
-        <a href="#help" data-nav="help">使用说明</a>
+        <a href="#overview" data-nav="overview"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg>概览 &amp; 试一试</a>
+        <a href="#api" data-nav="api"><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg>DeepSeek 接口</a>
+        <a href="#persona" data-nav="persona"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg>人设 &amp; 术语表</a>
+        <a href="#page" data-nav="page"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg>网页翻译</a>
+        <a href="#subtitle" data-nav="subtitle"><svg class="ic" aria-hidden="true"><use href="#i-captions"/></svg>视频字幕</a>
+        <a href="#selection" data-nav="selection"><svg class="ic" aria-hidden="true"><use href="#i-cursor"/></svg>划词翻译</a>
+        <a href="#input" data-nav="input"><svg class="ic" aria-hidden="true"><use href="#i-keyboard"/></svg>输入框翻译</a>
+        <a href="#usage" data-nav="usage"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg>用量统计</a>
+        <a href="#help" data-nav="help"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>使用说明</a>
       </nav>
       <footer>基于开源项目 <a href="https://github.com/fishjar/kiss-translator" target="_blank" rel="noopener">KISS Translator</a> · GPL-3.0</footer>
     </aside>
@@ -34,28 +35,36 @@
       <!-- ───────── 概览 ───────── -->
       <section class="page" data-page="overview">
         <header class="page-head">
+          <span class="head-ic"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg></span>
+          <div>
           <h1>概览</h1>
           <p>当前生效的设置一览。所有改动自动保存，已打开的网页立即生效。</p>
+          </div>
         </header>
 
         <div class="cards">
           <a class="card" href="#api">
+            <span class="card-ic"><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg></span>
             <span class="card-label">API Key</span>
             <strong id="ovKey">—</strong>
           </a>
           <a class="card" href="#persona">
+            <span class="card-ic violet"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg></span>
             <span class="card-label">当前人设</span>
             <strong id="ovPersona">—</strong>
           </a>
           <a class="card" href="#selection">
+            <span class="card-ic green"><svg class="ic" aria-hidden="true"><use href="#i-cursor"/></svg></span>
             <span class="card-label">划词翻译</span>
             <strong id="ovSelection">—</strong>
           </a>
           <a class="card" href="#input">
+            <span class="card-ic amber"><svg class="ic" aria-hidden="true"><use href="#i-keyboard"/></svg></span>
             <span class="card-label">输入框翻译</span>
             <strong id="ovInput">—</strong>
           </a>
           <a class="card" href="#usage">
+            <span class="card-ic pink"><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg></span>
             <span class="card-label">本月花费（估算）</span>
             <strong id="ovCost">—</strong>
           </a>
@@ -84,8 +93,11 @@
       <!-- ───────── DeepSeek 接口 ───────── -->
       <section class="page" data-page="api" hidden>
         <header class="page-head">
+          <span class="head-ic"><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg></span>
+          <div>
           <h1>DeepSeek 接口</h1>
           <p>填好 API Key 后点「测试连接」，看到「连接成功」就可以用了。</p>
+          </div>
         </header>
         <div class="panel">
           <label class="field">
@@ -119,8 +131,11 @@
       <!-- ───────── 人设 ───────── -->
       <section class="page" data-page="persona" hidden>
         <header class="page-head">
+          <span class="head-ic"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg></span>
+          <div>
           <h1>人设 &amp; 术语表</h1>
           <p>告诉 DeepSeek 你是谁、做什么、常和谁打交道，再配一份专业术语表。划词会按你的领域选译法，输入框会用你的身份和口吻来写。可以建多个，随时切换。</p>
+          </div>
         </header>
         <div class="panel">
           <label class="field">
@@ -160,8 +175,11 @@
       <!-- ───────── 划词翻译 ───────── -->
       <section class="page" data-page="selection" hidden>
         <header class="page-head">
+          <span class="head-ic"><svg class="ic" aria-hidden="true"><use href="#i-cursor"/></svg></span>
+          <div>
           <h1>划词翻译</h1>
           <p>选中网页上的文字，点「译」图标或按 <kbd>Alt</kbd>/<kbd>Option</kbd> + <kbd>S</kbd>。</p>
+          </div>
         </header>
         <div class="panel">
           <label class="check"><input id="selectionEnabled" type="checkbox" /> 开启划词翻译</label>
@@ -189,8 +207,11 @@
       <!-- ───────── 网页翻译 ───────── -->
       <section class="page" data-page="page" hidden>
         <header class="page-head">
+          <span class="head-ic"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg></span>
+          <div>
           <h1>网页翻译</h1>
           <p>点工具栏图标里的「翻译此页」，或按 <kbd>Alt</kbd>/<kbd>Option</kbd> + <kbd>A</kbd>，整页翻译；再按一次显示原文。只翻译滚动到的部分，没看的不花钱。</p>
+          </div>
         </header>
         <div class="panel">
           <div class="grid">
@@ -243,8 +264,11 @@
       <!-- ───────── 视频字幕 ───────── -->
       <section class="page" data-page="subtitle" hidden>
         <header class="page-head">
+          <span class="head-ic"><svg class="ic" aria-hidden="true"><use href="#i-captions"/></svg></span>
+          <div>
           <h1>视频字幕（YouTube）</h1>
           <p>在 YouTube 播放器右下角点「译」按钮，打开双语字幕；再点一次关闭。打开后换视频也会保持，直到你关掉。</p>
+          </div>
         </header>
         <div class="panel">
           <label class="check"><input id="subtitleEnabled" type="checkbox" /> 在 YouTube 播放器里显示「译」按钮</label>
@@ -275,8 +299,11 @@
       <!-- ───────── 输入框翻译 ───────── -->
       <section class="page" data-page="input" hidden>
         <header class="page-head">
+          <span class="head-ic"><svg class="ic" aria-hidden="true"><use href="#i-keyboard"/></svg></span>
+          <div>
           <h1>输入框翻译</h1>
           <p>在任意输入框写完，快速连按三下空格，原文会被替换成译文。写的本来就是目标语言时，会按风格润色并改正语法错误。</p>
+          </div>
         </header>
         <div class="panel">
           <label class="check"><input id="inputEnabled" type="checkbox" /> 开启输入框翻译</label>
@@ -320,15 +347,18 @@
       <!-- ───────── 用量统计 ───────── -->
       <section class="page" data-page="usage" hidden>
         <header class="page-head">
+          <span class="head-ic"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg></span>
+          <div>
           <h1>用量统计</h1>
           <p>按 DeepSeek 返回的真实 token 数和官方价目估算，已计入空闲时段半价。实际扣费以 <a href="https://platform.deepseek.com/usage" target="_blank" rel="noopener">DeepSeek 控制台</a>为准。</p>
+          </div>
         </header>
 
         <div class="cards">
-          <div class="card"><span class="card-label">今天</span><strong id="usToday">—</strong><span class="card-sub" id="usTodaySub"></span></div>
-          <div class="card"><span class="card-label">本月</span><strong id="usMonth">—</strong><span class="card-sub" id="usMonthSub"></span></div>
-          <div class="card"><span class="card-label">最近 30 天</span><strong id="us30">—</strong><span class="card-sub" id="us30Sub"></span></div>
-          <div class="card"><span class="card-label">累计</span><strong id="usAll">—</strong><span class="card-sub" id="usAllSub"></span></div>
+          <div class="card"><span class="card-ic"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg></span><span class="card-label">今天</span><strong id="usToday">—</strong><span class="card-sub" id="usTodaySub"></span></div>
+          <div class="card"><span class="card-ic violet"><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg></span><span class="card-label">本月</span><strong id="usMonth">—</strong><span class="card-sub" id="usMonthSub"></span></div>
+          <div class="card"><span class="card-ic green"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg></span><span class="card-label">最近 30 天</span><strong id="us30">—</strong><span class="card-sub" id="us30Sub"></span></div>
+          <div class="card"><span class="card-ic amber"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg></span><span class="card-label">累计</span><strong id="usAll">—</strong><span class="card-sub" id="usAllSub"></span></div>
         </div>
 
         <div class="panel">
@@ -378,7 +408,10 @@
       <!-- ───────── 使用说明 ───────── -->
       <section class="page" data-page="help" hidden>
         <header class="page-head">
+          <span class="head-ic"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg></span>
+          <div>
           <h1>使用说明</h1>
+          </div>
         </header>
         <div class="panel prose">
           <h2>划词翻译</h2>

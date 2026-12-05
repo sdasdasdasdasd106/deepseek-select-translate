@@ -66,10 +66,10 @@ function renderPageState(state) {
     return;
   }
   btn.disabled = false;
-  btn.textContent = state.active ? "显示原文" : "翻译此页";
+  $("pageToggleText").textContent = state.active ? "显示原文" : "翻译此页";
   btn.classList.toggle("on", state.active);
   $("pageHint").hidden = false;
-  $("pageHint").textContent = "快捷键：Alt / Option + A";
+  $("pageHint").replaceChildren("快捷键 ", Object.assign(document.createElement("kbd"), { textContent: "Alt/Option" }), " + ", Object.assign(document.createElement("kbd"), { textContent: "A" }));
 }
 
 async function initPage() {

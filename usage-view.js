@@ -145,6 +145,12 @@ function renderChart(days) {
   const barW = Math.max(2, step - 2); // 柱子之间留 2px
 
   const svg = svgEl("svg", { viewBox: `0 0 ${width} ${H}`, role: "img", "aria-label": "最近 30 天每日花费柱状图" });
+  // 柱子用品牌色渐变（上紫下蓝）
+  const defs = svgEl("defs", {});
+  const grad = svgEl("linearGradient", { id: "usBarGrad", x1: 0, y1: 0, x2: 0, y2: 1 });
+  grad.append(svgEl("stop", { offset: "0%", "stop-color": "#8b5cf6" }), svgEl("stop", { offset: "100%", "stop-color": "#4d6bfe" }));
+  defs.append(grad);
+  svg.append(defs);
 
   // 网格线和 y 轴刻度（3 条）
   for (const f of [0, 0.5, 1]) {

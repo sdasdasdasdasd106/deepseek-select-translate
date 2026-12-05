@@ -60,7 +60,7 @@ globalThis.fetch = async (_url, init) => {
 
 await import("../background.js");
 
-function batch(items, to = "zh-CN") {
+function batch(items, to = "zh-CN", extra = {}) {
   return new Promise((resolve) => {
     const got = [];
     const listeners = [];
@@ -73,7 +73,7 @@ function batch(items, to = "zh-CN") {
         if (m.type === "done" || m.type === "error") resolve(got);
       },
     });
-    listeners.forEach((fn) => fn({ type: "batch", items, to }));
+    listeners.forEach((fn) => fn({ type: "batch", items, to, ...extra }));
   });
 }
 const itemsOf = (got) => Object.fromEntries(got.filter((m) => m.type === "item").map((m) => [m.i, m.text]));
@@ -102,6 +102,13 @@ await batch(["One"], "ja");
 assert.equal(sentBodies.length, 3);
 assert.match(sentBodies[2].messages[0].content, /日本語/);
 
+// 视频字幕：用字幕提示词，单独记账；和网页的缓存分开
+got = await batch(["One"], "zh-CN", { kind: "subtitle", title: "Demo video" });
+assert.deepEqual(itemsOf(got), { 0: "译:One" });
+assert.equal(sentBodies.length, 4);
+assert.match(sentBodies[3].messages[0].content, /视频字幕/);
+assert.match(sentBodies[3].messages[0].content, /Demo video/);
+
 // 没填 Key
 store.local.apiKey = "";
 got = await batch(["Five"]);
@@ -111,7 +118,8 @@ assert.equal(got.at(-1).needKey, true);
 await new Promise((r) => setTimeout(r, 30));
 const d = Object.values(store.local.usage)[0];
 assert.equal(d.scenes.page.calls, 3);
+assert.equal(d.scenes.subtitle.calls, 1);
 assert.equal(d.localHits, 1);
-assert.equal(d.miss, 300);
+assert.equal(d.miss, 400);
 
 console.log("page tests passed");

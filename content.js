@@ -23,6 +23,9 @@
     pageAutoSites: "",
     ballEnabled: true,
     ballHiddenSites: "",
+    subtitleEnabled: true,
+    subtitleTarget: "zh-CN",
+    subtitleDisplay: "bilingual",
   };
   const LANG_LABELS = {
     "zh-CN": "简体中文", "zh-TW": "繁體中文", en: "English", ja: "日本語", ko: "한국어",
@@ -1470,4 +1473,13 @@
       if (ballWanted() && !ballWrap?.isConnected) syncBall();
     }, 3000);
   }
+
+  // 给同一扩展的其他内容脚本（youtube.js）共用设置
+  window.__dst = {
+    settings: () => settings,
+    onSettings: (fn) => settingsListeners.push(fn),
+    settingsReady,
+    looksLike,
+  };
+  window.dispatchEvent(new Event("dst-ready"));
 })();

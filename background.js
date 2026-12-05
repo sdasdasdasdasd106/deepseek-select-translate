@@ -30,7 +30,7 @@ function recordUsage(record) {
 
 /**
  * 发一次请求并记账。接口返回了用量就用真实数字，没返回（中途取消、其他兼容服务）就按字数估算。
- * scene: selection / input / playground / test
+ * scene: selection / input / playground / test / page / subtitle
  */
 async function chatAndRecord({ s, messages, scene, signal, onDelta }) {
   let usage = null;
@@ -74,14 +74,17 @@ const PAGE_CACHE_MAX = 3000;
  * 一批段落：先查缓存，剩下的合成一次请求；模型每输出完一段就立刻回传，网页上逐段出现。
  *   ← { type: "item", i, text } …  { type: "done", missing: [没拿到译文的下标] }
  */
-async function handleBatch({ items, to }, post, signal) {
+async function handleBatch({ items, to, kind = "page", title = "" }, post, signal) {
   const s = await loadSettings();
   if (!s.apiKey) {
     post({ type: "error", needKey: true, message: "还没有填写 DeepSeek API Key" });
     return;
   }
+  const subtitle = kind === "subtitle";
+  const scene = subtitle ? "subtitle" : "page";
+  const extra = subtitle ? s.subtitleExtraPrompt : s.pageExtraPrompt;
   const persona = s.persona?.useInSelection ? [s.persona.profile, s.persona.glossary] : null;
-  const keyOf = (t) => JSON.stringify([s.baseUrl, s.model, to, persona, s.pageExtraPrompt, t]);
+  const keyOf = (t) => JSON.stringify([s.baseUrl, s.model, to, persona, extra, scene, t]);
 
   const todo = [];
   items.forEach((t, i) => {
@@ -90,7 +93,7 @@ async function handleBatch({ items, to }, post, signal) {
     else todo.push(i);
   });
   if (!todo.length) {
-    recordUsage({ scene: "page", localHit: true });
+    recordUsage({ scene, localHit: true });
     post({ type: "done", missing: [] });
     return;
   }
@@ -99,7 +102,9 @@ async function handleBatch({ items, to }, post, signal) {
     items: todo.map((i) => items[i]),
     to,
     persona: s.persona,
-    extra: s.pageExtraPrompt,
+    extra,
+    kind: scene,
+    title,
   });
   let buffer = "";
   const sent = new Set();
@@ -116,7 +121,7 @@ async function handleBatch({ items, to }, post, signal) {
   await chatAndRecord({
     s,
     messages,
-    scene: "page",
+    scene,
     signal,
     onDelta: (d) => {
       buffer += d;
@@ -132,7 +137,7 @@ async function handleBatch({ items, to }, post, signal) {
 /**
  * 内容脚本 / 设置后台通过 port 发起翻译：
  *   → { type: "translate", text, to, mode, context, source }   source: "page"（默认）或 "playground"
- *   → { type: "batch", items, to }   网页全文翻译，见 handleBatch
+ *   → { type: "batch", items, to, kind, title }   网页全文翻译 / 视频字幕，见 handleBatch
  *   ← { type: "delta", text } …  { type: "done", text }  或  { type: "error", message, needKey }
  * 页面关掉弹窗时 port 断开，请求随之取消。
  */

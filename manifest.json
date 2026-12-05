@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "网页 · 划词 · 输入框翻译（DeepSeek）",
-  "version": "1.4.1",
-  "description": "网页双语对照翻译 + 划词翻译 + 连按三下空格翻译输入框，使用你自己的 DeepSeek API Key。基于 KISS Translator（GPL-3.0）。",
+  "name": "网页 · 视频字幕 · 划词 · 输入框翻译（DeepSeek）",
+  "version": "1.5.0",
+  "description": "网页双语对照翻译 + YouTube 双语字幕 + 划词翻译 + 连按三下空格翻译输入框，使用你自己的 DeepSeek API Key。基于 KISS Translator（GPL-3.0）。",
   "permissions": [
     "storage"
   ],
@@ -29,6 +29,32 @@
       ],
       "js": [
         "content.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "*://www.youtube.com/*",
+        "*://m.youtube.com/*",
+        "*://www.youtube-nocookie.com/*"
+      ],
+      "js": [
+        "yt-hook.js"
+      ],
+      "world": "MAIN",
+      "all_frames": true,
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "*://www.youtube.com/*",
+        "*://m.youtube.com/*",
+        "*://www.youtube-nocookie.com/*"
+      ],
+      "js": [
+        "subtitles-core.js",
+        "youtube.js"
       ],
       "all_frames": true,
       "run_at": "document_idle"

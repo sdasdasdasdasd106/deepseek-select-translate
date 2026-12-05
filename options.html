@@ -13,7 +13,7 @@
         <span class="logo">译</span>
         <div>
           <strong>翻译设置后台</strong>
-          <small>DeepSeek 网页 · 划词 · 输入框翻译</small>
+          <small>DeepSeek 网页 · 字幕 · 划词 · 输入框翻译</small>
         </div>
       </div>
       <nav>
@@ -21,6 +21,7 @@
         <a href="#api" data-nav="api">DeepSeek 接口</a>
         <a href="#persona" data-nav="persona">人设 &amp; 术语表</a>
         <a href="#page" data-nav="page">网页翻译</a>
+        <a href="#subtitle" data-nav="subtitle">视频字幕</a>
         <a href="#selection" data-nav="selection">划词翻译</a>
         <a href="#input" data-nav="input">输入框翻译</a>
         <a href="#usage" data-nav="usage">用量统计</a>
@@ -140,7 +141,7 @@
               <span>名称</span>
               <input id="personaName" type="text" maxlength="30" placeholder="例如：工作 / 写论文 / 跨境客服" />
             </label>
-            <label class="check"><input id="personaUseInSelection" type="checkbox" /> 用于划词翻译和网页翻译</label>
+            <label class="check"><input id="personaUseInSelection" type="checkbox" /> 用于划词、网页和视频字幕翻译</label>
             <label class="check"><input id="personaUseInInput" type="checkbox" /> 用于输入框翻译</label>
           </div>
           <div class="panel">
@@ -236,6 +237,36 @@
           <h2>补充要求（可不填）</h2>
           <textarea id="pageExtraPrompt" rows="4" aria-label="网页翻译补充要求" placeholder="例如：技术文档里的 API 名称、函数名保留英文。"></textarea>
           <small>会原样加进网页翻译的提示词里。当前人设如果勾选了「用于划词翻译和网页翻译」，也会一起生效。</small>
+        </div>
+      </section>
+
+      <!-- ───────── 视频字幕 ───────── -->
+      <section class="page" data-page="subtitle" hidden>
+        <header class="page-head">
+          <h1>视频字幕（YouTube）</h1>
+          <p>在 YouTube 播放器右下角点「译」按钮，打开双语字幕；再点一次关闭。打开后换视频也会保持，直到你关掉。</p>
+        </header>
+        <div class="panel">
+          <label class="check"><input id="subtitleEnabled" type="checkbox" /> 在 YouTube 播放器里显示「译」按钮</label>
+          <div class="grid">
+            <label class="field">
+              <span>翻译成</span>
+              <select id="subtitleTarget" data-langs></select>
+            </label>
+            <label class="field">
+              <span>显示方式</span>
+              <select id="subtitleDisplay">
+                <option value="bilingual">双语（译文在上，原文在下）</option>
+                <option value="translationOnly">只显示译文</option>
+              </select>
+            </label>
+          </div>
+          <small>会自动打开视频的字幕（没有人工字幕时用自动生成的字幕），把整条字幕合成完整的句子，从当前播放位置开始提前翻译后面 3 分钟，看到哪翻到哪。没有字幕的视频无法翻译。</small>
+        </div>
+        <div class="panel">
+          <h2>补充要求（可不填）</h2>
+          <textarea id="subtitleExtraPrompt" rows="4" aria-label="视频字幕补充要求" placeholder="例如：这是编程教程，代码和命令保留英文。"></textarea>
+          <small>会原样加进字幕翻译的提示词里。当前人设如果勾选了「用于划词、网页和视频字幕翻译」，也会一起生效。</small>
         </div>
       </section>
 
@@ -361,6 +392,12 @@
             <li>只翻译屏幕上和快要滚到的段落，边滚边翻；网页动态加载的新内容也会自动翻译。</li>
             <li>某段显示「翻译失败，点击重试」时，点它就会重新翻译这一段。</li>
             <li>常看的外文网站可以设成「总是自动翻译」。</li>
+          </ul>
+          <h2>视频字幕（YouTube）</h2>
+          <ul>
+            <li>在 YouTube 播放器右下角点「译」按钮打开双语字幕，再点一次关闭。</li>
+            <li>视频需要有字幕（人工字幕或自动生成的字幕都可以）；字幕本来就是目标语言时不翻译。</li>
+            <li>一个 10 分钟的视频大约 0.03 元（deepseek-flash 高峰价），只翻译看到的部分。</li>
           </ul>
           <h2>输入框翻译</h2>
           <ul>

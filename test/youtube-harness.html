@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Demo video - YouTube</title>
+  <!-- 用法：打开 youtube-harness.html?v=abc（模拟 YouTube 观看页，播放器、字幕按钮和字幕请求都是假的） -->
+  <script src="../yt-hook.js"></script>
+  <style>
+    body { font: 14px sans-serif; margin: 20px; background: #0f0f0f; color: #eee; }
+    #movie_player { position: relative; width: 854px; height: 480px; background: #222; overflow: hidden; }
+    #movie_player video { width: 100%; height: 100%; }
+    .ytp-caption-window-container { position: absolute; left: 0; right: 0; bottom: 40px; text-align: center; }
+    .ytp-caption-window-container span { background: rgba(0,0,0,.75); color: #fff; padding: 2px 6px; font-size: 18px; }
+    .ytp-chrome-bottom { position: absolute; left: 0; right: 0; bottom: 0; height: 48px; display: flex; justify-content: flex-end; background: linear-gradient(transparent, rgba(0,0,0,.6)); }
+    .ytp-right-controls { display: flex; align-items: center; }
+    .ytp-button { width: 48px; height: 48px; background: none; border: 0; color: #fff; cursor: pointer; font-weight: 700; }
+    .ytp-subtitles-button[aria-pressed="true"] { border-bottom: 3px solid red; }
+  </style>
+  <script>
+    // 模拟 chrome.* API：分批请求逐段返回「[目标语言] 原文」
+    window.__requests = [];
+    const listeners = [];
+    const fire = (obj, area) => listeners.forEach((fn) => fn(Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, { newValue: v }])), area));
+    window.chrome = {
+      storage: {
+        sync: {
+          get: (d, cb) => cb({ ...d, ...(window.__sync || {}) }),
+          set: (o) => ((window.__sync = { ...(window.__sync || {}), ...o }), fire(o, "sync")),
+        },
+        local: {
+          get: (d, cb) => cb({ ...d, ...(window.__local || {}) }),
+          set: (o) => (window.__local = { ...(window.__local || {}), ...o }),
+        },
+        onChanged: { addListener: (fn) => listeners.push(fn) },
+      },
+      runtime: {
+        sendMessage: () => {},
+        onMessage: { addListener: () => {} },
+        connect: () => {
+          const msgL = [];
+          let closed = false;
+          return {
+            onMessage: { addListener: (fn) => msgL.push(fn) },
+            onDisconnect: { addListener: () => {} },
+            disconnect: () => (closed = true),
+            postMessage: (req) => {
+              window.__requests.push(req);
+              const emit = (m) => !closed && msgL.forEach((fn) => fn(m));
+              req.items.forEach((t, i) => setTimeout(() => emit({ type: "item", i, text: `[${req.to}] ${t}` }), 40 * (i + 1)));
+              setTimeout(() => emit({ type: "done", missing: [] }), 40 * (req.items.length + 1));
+            },
+          };
+        },
+      },
+    };
+    window.__setSetting = (k, v) => chrome.storage.sync.set({ [k]: v });
+  </script>
+</head>
+<body>
+  <div id="movie_player" class="html5-video-player ytp-autohide">
+    <video></video>
+    <div class="ytp-caption-window-container"></div>
+    <div class="ytp-chrome-bottom">
+      <div class="ytp-right-controls">
+        <button class="ytp-button ytp-subtitles-button" aria-pressed="false" title="Subtitles">CC</button>
+        <button class="ytp-button">⚙</button>
+      </div>
+    </div>
+  </div>
+  <p>时间：<span id="time">0.0</span> 秒</p>
+
+  <script>
+    // 假视频：currentTime / paused 由测试控制
+    const video = document.querySelector("video");
+    window.__t = 0;
+    window.__paused = true;
+    Object.defineProperty(video, "currentTime", {
+      get: () => window.__t,
+      set: (v) => {
+        window.__t = v;
+        video.dispatchEvent(new Event("seeked"));
+      },
+    });
+    Object.defineProperty(video, "paused", { get: () => window.__paused });
+    let timer = null;
+    window.__play = () => {
+      window.__paused = false;
+      video.dispatchEvent(new Event("play"));
+      clearInterval(timer);
+      timer = setInterval(() => {
+        window.__t += 0.1;
+        document.getElementById("time").textContent = window.__t.toFixed(1);
+        video.dispatchEvent(new Event("timeupdate"));
+      }, 100);
+    };
+    window.__pause = () => {
+      window.__paused = true;
+      clearInterval(timer);
+      video.dispatchEvent(new Event("pause"));
+    };
+    // 假字幕按钮：打开时像 YouTube 一样请求字幕，并显示原生字幕
+    const cc = document.querySelector(".ytp-subtitles-button");
+    cc.addEventListener("click", () => {
+      const on = cc.getAttribute("aria-pressed") !== "true";
+      cc.setAttribute("aria-pressed", String(on));
+      document.querySelector(".ytp-caption-window-container").innerHTML = on ? "<span>NATIVE YOUTUBE CAPTION</span>" : "";
+      if (on) fetch("api/timedtext?v=abc&lang=en&kind=asr&fmt=json3").then((r) => r.text());
+    });
+  </script>
+  <script src="../content.js"></script>
+  <script src="../subtitles-core.js"></script>
+  <script src="../youtube.js"></script>
+</body>
+</html>

@@ -2,7 +2,7 @@
 import { dayKey, sumRange, formatYuan, PRICE_SOURCE } from "./lib/usage.js";
 
 const $ = (id) => document.getElementById(id);
-const SCENE_LABELS = { page: "网页翻译", selection: "划词翻译", input: "输入框翻译", playground: "后台试一试", test: "测试连接" };
+const SCENE_LABELS = { page: "网页翻译", subtitle: "视频字幕", selection: "划词翻译", input: "输入框翻译", playground: "后台试一试", test: "测试连接" };
 const fmtInt = (n) => Math.round(n || 0).toLocaleString("zh-CN");
 const daysAgo = (n, from = new Date()) => new Date(from.getFullYear(), from.getMonth(), from.getDate() - n);
 
@@ -42,7 +42,7 @@ function renderBreakdown(days) {
   const m = monthSummary(days);
   const body = $("usScenes");
   body.innerHTML = "";
-  const order = ["page", "selection", "input", "playground", "test"];
+  const order = ["page", "subtitle", "selection", "input", "playground", "test"];
   const scenes = Object.keys(m.scenes).sort((a, b) => order.indexOf(a) - order.indexOf(b));
   if (!scenes.length) {
     const tr = body.insertRow();

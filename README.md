@@ -23,6 +23,15 @@
 
 输入框识别和文本回填的代码改写自开源项目 [KISS Translator](https://github.com/fishjar/kiss-translator)，因此本项目同样使用 GPL-3.0 协议。
 
+## Android 手机：输入翻译 App（`android/` 目录）
+
+在微信、WhatsApp 等任意 App 里照常打中文，点键盘上方的「译」按钮，输入框里的中文原地换成英文（几秒内再点一下撤销；长按换目标语言和语气）。
+也可以选中文字，在系统菜单里选「DeepSeek 翻译」。用的是同一个 DeepSeek API Key 和同样的提示词。
+
+- 原理：Android 无障碍服务读取当前输入框的文字，翻译后写回去。只处理你点「译」时所在的输入框，不处理密码框，文字只发给 DeepSeek。
+- 打包：GitHub Actions 云端打包（`.github/workflows/android.yml`），在仓库的 Actions 页面打开最新一次「Android APK」运行，底部 Artifacts 里下载 apk。
+- 安装后打开「输入翻译」App：填 API Key → 点「去开启」打开无障碍里的「输入翻译 · 译按钮」。Android 13 以上如果提示「受限制的设置」，先在应用信息页右上角「⋮」里点「允许受限制的设置」。
+
 ## 安装（Chrome / Edge）
 
 1. 打开 `chrome://extensions`（Edge 是 `edge://extensions`）。

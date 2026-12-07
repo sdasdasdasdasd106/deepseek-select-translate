@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="16dp"
+        android:paddingTop="20dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="32dp">
+
+        <!-- 顶部 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/hero_bg"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="输入翻译"
+                android:textColor="#FFFFFF"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:alpha="0.9"
+                android:text="照常打中文，点键盘上方的「译」，原地换成英文"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/statusText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/btn_secondary"
+                android:backgroundTint="#33FFFFFF"
+                android:paddingStart="12dp"
+                android:paddingTop="5dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="5dp"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- 第一步：开启无障碍 -->
+        <LinearLayout
+            android:id="@+id/setupCard"
+            style="@style/Card">
+
+            <TextView
+                style="@style/CardTitle"
+                android:text="第 1 步：开启「译」按钮" />
+
+            <TextView
+                style="@style/Hint"
+                android:text="在系统设置里找到「无障碍」→「已下载的应用」（或「已安装的服务」）→「输入翻译 · 译按钮」，打开它。" />
+
+            <Button
+                android:id="@+id/openA11y"
+                style="@style/BtnPrimary"
+                android:text="去开启" />
+
+            <TextView
+                style="@style/Hint"
+                android:layout_marginTop="12dp"
+                android:text="打不开、提示「受限制的设置」？Android 13 以上对不是从应用商店装的 App 有这个限制：点下面的按钮进入应用信息页，点右上角「⋮」→「允许受限制的设置」，再回来点「去开启」。" />
+
+            <Button
+                android:id="@+id/openAppInfo"
+                style="@style/BtnSecondary"
+                android:text="打开应用信息" />
+        </LinearLayout>
+
+        <!-- API Key -->
+        <LinearLayout style="@style/Card">
+
+            <TextView
+                style="@style/CardTitle"
+                android:text="DeepSeek API Key" />
+
+            <EditText
+                android:id="@+id/apiKey"
+                style="@style/Input"
+                android:layout_marginTop="12dp"
+                android:fontFamily="monospace"
+                android:hint="sk-…"
+                android:importantForAutofill="no"
+                android:inputType="textPassword"
+                android:singleLine="true" />
+
+            <TextView
+                style="@style/Hint"
+                android:text="在 platform.deepseek.com 创建。只保存在这台手机上。" />
+
+            <Button
+                android:id="@+id/testBtn"
+                style="@style/BtnSecondary"
+                android:text="测试翻译「你好，很高兴认识你」" />
+
+            <TextView
+                android:id="@+id/testResult"
+                style="@style/Hint"
+                android:textIsSelectable="true" />
+        </LinearLayout>
+
+        <!-- 翻译设置 -->
+        <LinearLayout style="@style/Card">
+
+            <TextView
+                style="@style/CardTitle"
+                android:text="翻译" />
+
+            <TextView
+                style="@style/Label"
+                android:text="翻译成" />
+
+            <Spinner
+                android:id="@+id/target"
+                style="@style/Input"
+                android:paddingStart="4dp" />
+
+            <TextView
+                style="@style/Label"
+                android:text="语气" />
+
+            <Spinner
+                android:id="@+id/style"
+                style="@style/Input"
+                android:paddingStart="4dp" />
+
+            <TextView
+                style="@style/Hint"
+                android:text="输入框里本来就是目标语言时，按这个语气润色并改正语法。长按「译」按钮也能临时切换语言和语气。" />
+
+            <TextView
+                style="@style/Label"
+                android:text="补充要求（可不填）" />
+
+            <EditText
+                android:id="@+id/extra"
+                style="@style/Input"
+                android:gravity="top"
+                android:hint="例如：用美式英语；不要用 emoji"
+                android:importantForAutofill="no"
+                android:inputType="textMultiLine"
+                android:minLines="2" />
+        </LinearLayout>
+
+        <!-- 触发方式 -->
+        <LinearLayout style="@style/Card">
+
+            <TextView
+                style="@style/CardTitle"
+                android:text="怎么触发" />
+
+            <Switch
+                android:id="@+id/bubbleEnabled"
+                style="@style/SwitchRow"
+                android:text="打字时显示「译」按钮" />
+
+            <TextView
+                style="@style/Hint"
+                android:text="点一下翻译，翻译后几秒内再点一下撤销；长按换语言和语气；按住上下拖动调整位置。" />
+
+            <Switch
+                android:id="@+id/tripleSpace"
+                style="@style/SwitchRow"
+                android:text="连按三下空格也翻译" />
+
+            <Button
+                android:id="@+id/resetPos"
+                style="@style/BtnSecondary"
+                android:text="「译」按钮恢复默认位置" />
+
+            <TextView
+                style="@style/Hint"
+                android:layout_marginTop="12dp"
+                android:text="另外：在任意 App 里选中文字，弹出的菜单里（有时在「⋮」更多里）选「DeepSeek 翻译」——在输入框里会直接替换成译文，别人发来的文字会弹出中文翻译。" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

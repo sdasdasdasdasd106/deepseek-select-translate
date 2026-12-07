@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">输入翻译</string>
+    <string name="process_text_label">DeepSeek 翻译</string>
+    <string name="service_label">输入翻译 · 译按钮</string>
+    <string name="service_desc">打字时在输入框上方显示「译」按钮，点一下把输入框里的中文换成英文（用你自己的 DeepSeek API Key）。只处理你点「译」时所在输入框里的文字，只发给 DeepSeek；不处理密码框。</string>
+</resources>

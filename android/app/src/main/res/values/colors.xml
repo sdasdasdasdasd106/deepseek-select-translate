@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#F3F5FB</color>
+    <color name="card">#FFFFFF</color>
+    <color name="text">#1A1D2E</color>
+    <color name="muted">#6B7186</color>
+    <color name="line">#E5E8F0</color>
+    <color name="field">#F7F8FC</color>
+    <color name="accent">#4D6BFE</color>
+    <color name="accent_soft">#EEF1FF</color>
+    <color name="ok">#16A34A</color>
+    <color name="warn">#B45309</color>
+    <color name="grad_start">#4D6BFE</color>
+    <color name="grad_mid">#7B61FF</color>
+    <color name="grad_end">#A855F7</color>
+</resources>

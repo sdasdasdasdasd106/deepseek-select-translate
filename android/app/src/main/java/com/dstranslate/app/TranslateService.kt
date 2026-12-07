@@ -52,6 +52,9 @@ class TranslateService : AccessibilityService() {
     private var undoNode: AccessibilityNodeInfo? = null
     private var undoText: String? = null
 
+    // 按钮显示时对应的输入框：点按钮那一刻系统偶尔报不出焦点，用它兜底
+    private var lastField: AccessibilityNodeInfo? = null
+
     private val refresh = Runnable { refreshBubble() }
     private val undoExpire = Runnable {
         if (mode == Mode.UNDO) {
@@ -148,6 +151,7 @@ class TranslateService : AccessibilityService() {
             return
         }
         node.refresh()
+        if (mode == Mode.IDLE) lastField = node
         val field = Rect()
         node.getBoundsInScreen(field)
         showBubble(ime, field)
@@ -280,6 +284,7 @@ class TranslateService : AccessibilityService() {
     }
 
     private fun onBubbleTap() {
+        if (mode == Mode.IDLE) prefs.addLog("点了「译」按钮")
         when (mode) {
             Mode.BUSY -> return
             Mode.UNDO -> {
@@ -289,12 +294,20 @@ class TranslateService : AccessibilityService() {
                 mode = Mode.IDLE
                 undoNode = null
                 undoText = null
-                if (n != null && t != null) setText(n, t)
+                if (n != null && t != null) replaceText(n, n.text?.toString().orEmpty(), t)
                 refreshBubble()
             }
             Mode.IDLE -> {
-                val n = focusedField() ?: return
-                val t = fieldText(n) ?: return
+                val n = focusedField() ?: lastField?.takeIf { it.refresh() }
+                if (n == null) {
+                    fail("没找到正在输入的输入框，请先点一下输入框再按「译」")
+                    return
+                }
+                val t = fieldText(n)
+                if (t == null) {
+                    fail("读不到输入框里的文字（${describe(n)}）")
+                    return
+                }
                 translate(n, t)
             }
         }
@@ -304,10 +317,11 @@ class TranslateService : AccessibilityService() {
 
     private fun translate(node: AccessibilityNodeInfo, text: String) {
         if (prefs.apiKey.isBlank()) {
-            toast("还没有填写 DeepSeek API Key，请打开「输入翻译」App 填写")
+            fail("还没有填写 DeepSeek API Key，请打开「输入翻译」App 填写")
             return
         }
         hideMenu()
+        prefs.addLog("开始翻译 ${text.length} 个字 → ${prefs.target}（${describe(node)}）")
         mode = Mode.BUSY
         renderBubble()
         val messages = Llm.inputMessages(text, prefs.target, prefs.style, prefs.extra)
@@ -317,8 +331,9 @@ class TranslateService : AccessibilityService() {
                 mode = Mode.IDLE
                 r.onSuccess { out ->
                     if (out.isBlank()) {
-                        toast("翻译结果是空的，请再试一次")
-                    } else if (setText(node, out)) {
+                        fail("翻译结果是空的，请再试一次")
+                    } else if (replaceText(node, text, out)) {
+                        prefs.addLog("已替换成译文")
                         undoNode = node
                         undoText = text
                         mode = Mode.UNDO
@@ -326,31 +341,62 @@ class TranslateService : AccessibilityService() {
                         main.postDelayed(undoExpire, 6000)
                     } else {
                         copy(out)
-                        toast("这个输入框不支持自动替换，译文已复制，长按输入框粘贴")
+                        fail("这个输入框不让自动替换，译文已复制，长按输入框粘贴")
                     }
                 }.onFailure { e ->
-                    toast(e.message ?: "翻译失败")
+                    fail(e.message ?: "翻译失败：${e.javaClass.simpleName}")
                 }
                 refreshBubble()
             }
         }
     }
 
-    private fun setText(node: AccessibilityNodeInfo, text: String): Boolean {
+    /**
+     * 把输入框里的 old 换成 text。先用「设置文字」；有的 App 报成功但字没变，
+     * 或者干脆不支持，就改用「全选 + 粘贴」（会占用剪贴板）。
+     */
+    private fun replaceText(node: AccessibilityNodeInfo, old: String, text: String): Boolean {
         node.refresh()
         val args = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
         }
-        val ok = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-        if (ok) {
-            // 光标放到最后，方便接着打字
-            val sel = Bundle().apply {
-                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, text.length)
-                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, text.length)
-            }
-            node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel)
+        if (node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) && changed(node, old)) {
+            select(node, text.length, text.length) // 光标放到最后，方便接着打字
+            return true
         }
-        return ok
+        prefs.addLog("「设置文字」没生效，改用粘贴")
+        node.refresh()
+        val len = node.text?.length ?: old.length
+        copy(text)
+        select(node, 0, len)
+        if (node.performAction(AccessibilityNodeInfo.ACTION_PASTE) && changed(node, old)) return true
+        prefs.addLog("粘贴也没生效")
+        return false
+    }
+
+    private fun changed(node: AccessibilityNodeInfo, old: String): Boolean {
+        node.refresh()
+        return node.text?.toString() != old
+    }
+
+    private fun select(node: AccessibilityNodeInfo, start: Int, end: Int) {
+        val sel = Bundle().apply {
+            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start)
+            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end)
+        }
+        node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel)
+    }
+
+    /** 记录里用：哪个 App 的什么输入框 */
+    private fun describe(n: AccessibilityNodeInfo): String {
+        val pkg = n.packageName?.toString()?.substringAfterLast('.') ?: "?"
+        val cls = n.className?.toString()?.substringAfterLast('.') ?: "?"
+        return "$pkg/$cls"
+    }
+
+    private fun fail(msg: String) {
+        prefs.addLog(msg)
+        toast(msg)
     }
 
     private fun copy(text: String) {

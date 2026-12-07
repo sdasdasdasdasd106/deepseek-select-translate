@@ -78,6 +78,7 @@ class MainActivity : Activity() {
         val on = isServiceOn()
         findViewById<TextView>(R.id.statusText).text = if (on) "● 「译」按钮已开启" else "○ 还没开启「译」按钮"
         findViewById<View>(R.id.setupCard).visibility = if (on) View.GONE else View.VISIBLE
+        findViewById<TextView>(R.id.logText).text = prefs.log.ifBlank { "还没有记录。在别的 App 里点「译」按钮后，回来这里能看到每一步的结果。" }
     }
 
     private fun isServiceOn(): Boolean {

@@ -188,5 +188,18 @@
                 android:layout_marginTop="12dp"
                 android:text="另外：在任意 App 里选中文字，弹出的菜单里（有时在「⋮」更多里）选「DeepSeek 翻译」——在输入框里会直接替换成译文，别人发来的文字会弹出中文翻译。" />
         </LinearLayout>
+
+        <LinearLayout style="@style/Card">
+
+            <TextView
+                style="@style/CardTitle"
+                android:text="最近运行记录" />
+
+            <TextView
+                android:id="@+id/logText"
+                style="@style/Hint"
+                android:textIsSelectable="true"
+                android:text="还没有记录" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

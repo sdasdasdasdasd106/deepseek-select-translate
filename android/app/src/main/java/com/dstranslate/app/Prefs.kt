@@ -45,4 +45,14 @@ class Prefs(context: Context) {
     var bubbleOffset: Int
         get() = sp.getInt("bubbleOffset", 0)
         set(v) = sp.edit().putInt("bubbleOffset", v).apply()
+
+    /** 最近几条「译」按钮的运行记录，显示在 App 首页，方便排查问题 */
+    var log: String
+        get() = sp.getString("log", "") ?: ""
+        set(v) = sp.edit().putString("log", v).apply()
+
+    fun addLog(line: String) {
+        val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+        log = (listOf("$time  $line") + log.lines().filter { it.isNotBlank() }).take(8).joinToString("\n")
+    }
 }

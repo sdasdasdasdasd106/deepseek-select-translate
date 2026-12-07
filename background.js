@@ -206,10 +206,15 @@ chrome.runtime.onConnect.addListener((port) => {
 });
 
 // 设置页的“测试连接”和打开设置页
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.type === "openOptions") {
-    chrome.runtime.openOptionsPage();
-    return;
+    // 不用 openOptionsPage()：从网页里的悬浮球调用时偶尔没反应，直接开一个标签页更可靠
+    const url = chrome.runtime.getURL("options.html" + (msg.page ? "#" + msg.page : ""));
+    chrome.tabs
+      .create({ url, ...(sender?.tab ? { windowId: sender.tab.windowId, index: sender.tab.index + 1 } : {}) })
+      .then(() => sendResponse({ ok: true }))
+      .catch(() => chrome.tabs.create({ url }).then(() => sendResponse({ ok: true }), (e) => sendResponse({ ok: false, message: String(e) })));
+    return true;
   }
   if (msg?.type === "test") {
     (async () => {

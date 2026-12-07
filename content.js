@@ -27,6 +27,11 @@
     subtitleTarget: "zh-CN",
     subtitleDisplay: "bilingual",
     subtitleUseOfficial: true,
+    subtitleFontScale: 100,
+    subtitleTrColor: "#ffffff",
+    subtitleSrcColor: "#e6e6e6",
+    subtitleBgOpacity: 75,
+    subtitleBold: false,
   };
   const LANG_LABELS = {
     "zh-CN": "简体中文", "zh-TW": "繁體中文", en: "English", ja: "日本語", ko: "한국어",
@@ -110,10 +115,17 @@
     return { promise, cancel };
   }
 
-  function openOptions() {
+  function openOptions(page) {
+    const stale = () => showPill("扩展刚更新过，请刷新这个网页后再打开设置");
     try {
-      chrome.runtime.sendMessage({ type: "openOptions" });
-    } catch {}
+      if (!chrome.runtime?.id) return stale();
+      chrome.runtime.sendMessage({ type: "openOptions", page: typeof page === "string" ? page : "" }, (res) => {
+        if (chrome.runtime.lastError) stale();
+        else if (!res?.ok) showPill("打不开设置页，请点浏览器工具栏里的扩展图标进入设置", { error: true });
+      });
+    } catch {
+      stale();
+    }
   }
 
   // ───────────────────────── 语言判断 ─────────────────────────

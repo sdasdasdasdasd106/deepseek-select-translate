@@ -3,11 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <title>Demo video - YouTube</title>
-  <!-- 用法：打开 youtube-harness.html?v=abc（加 &zh 模拟带官方中文字幕，加 &nocaps 模拟没有字幕；模拟 YouTube 观看页，播放器、字幕按钮和字幕请求都是假的） -->
+  <!-- 用法：打开 youtube-harness.html?v=abc（加 &zh 模拟带官方中文字幕，再加 &hant 让这条「zh-CN」字幕实际是繁体，加 &nocaps 模拟没有字幕；模拟 YouTube 观看页，播放器、字幕按钮和字幕请求都是假的） -->
   <script>
     // 静态服务器不看网址参数：请求中文字幕时换成 timedtext-zh 文件（yt-hook.js 加载前替换，它保存的原始 fetch 就是这个）
     const realFetch = window.fetch;
-    window.fetch = (u, o) => realFetch(String(u).includes("lang=zh-CN") ? new URL("api/timedtext-zh", location.href).href : u, o);
+    const zhFile = location.search.includes("hant") ? "api/timedtext-zh-hant" : "api/timedtext-zh";
+    window.fetch = (u, o) => realFetch(String(u).includes("lang=zh-CN") ? new URL(zhFile, location.href).href : u, o);
   </script>
   <script src="../yt-hook.js"></script>
   <style>

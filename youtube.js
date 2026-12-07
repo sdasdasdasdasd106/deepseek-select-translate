@@ -51,12 +51,13 @@
       .ad-showing .dst-yt-subs { display: none; }
       .dst-yt-subs > div { max-width: 88%; }
       .dst-yt-subs span {
-        display: inline; padding: .08em .4em; line-height: 1.45; color: #fff; background: rgba(8, 8, 8, .75);
+        display: inline; padding: .08em .4em; line-height: 1.45; color: var(--dst-yt-tr-color, #fff); background: var(--dst-yt-bg, rgba(8, 8, 8, .75));
+        font-weight: var(--dst-yt-weight, 400); text-shadow: var(--dst-yt-shadow, none);
         border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; white-space: pre-wrap;
       }
-      .dst-yt-tr { font-size: var(--dst-yt-fs, 20px); }
-      .dst-yt-src { font-size: calc(var(--dst-yt-fs, 20px) * .8); }
-      .dst-yt-src span { color: #e6e6e6; }
+      .dst-yt-tr { font-size: calc(var(--dst-yt-fs, 20px) * var(--dst-yt-scale, 1)); }
+      .dst-yt-src { font-size: calc(var(--dst-yt-fs, 20px) * var(--dst-yt-scale, 1) * .8); }
+      .dst-yt-src span { color: var(--dst-yt-src-color, #e6e6e6); }
       .dst-yt-subs [hidden] { display: none; }
       .dst-yt-note {
         position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 70; pointer-events: none;
@@ -285,11 +286,12 @@
           officialWait = null;
           const lines = res.text ? SUB.parseLines(res.text) : [];
           let ok = lines.length >= 3;
-          // 只标「zh」的字幕要看实际是简体还是繁体
-          if (ok && lang.toLowerCase() === "zh" && to.startsWith("zh")) {
+          // 中文字幕要看实际是简体还是繁体：只标「zh」的必须对得上；
+          // 标了 zh-CN 的也有上传者放的是繁体（如 3Blue1Brown），明显是另一种写法就跳过
+          if (ok && to.startsWith("zh")) {
             const want = /^zh-(tw|hk|mo)|hant/i.test(to) ? "hant" : "hans";
             const got = SUB.chineseScript(lines.slice(0, 80).map((l) => l.text).join(""));
-            ok = got === want;
+            ok = lang.toLowerCase() === "zh" ? got === want : got !== (want === "hans" ? "hant" : "hans");
           }
           if (!ok) return tryAt(k + 1);
           clearTimeout(timer);
@@ -438,12 +440,32 @@
       srcLine.appendChild(document.createElement("span"));
       subsEl.append(trLine, srcLine);
       p.appendChild(subsEl);
+      applyStyle();
       // 字号跟着播放器大小变（全屏时更大）
       new ResizeObserver(() => {
         const h = p.clientHeight || 360;
         subsEl.style.setProperty("--dst-yt-fs", Math.round(Math.min(36, Math.max(14, h * 0.045))) + "px");
       }).observe(p);
       return subsEl;
+    }
+
+    /** 按设置应用字号、颜色、背景、粗细 */
+    function applyStyle() {
+      if (!subsEl) return;
+      const s = settings();
+      const color = (v, d) => (/^#[0-9a-f]{6}$/i.test(v || "") ? v : d);
+      const num = (v, min, max, d) => {
+        const n = Number(v);
+        return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d;
+      };
+      const bg = num(s.subtitleBgOpacity, 0, 100, 75) / 100;
+      subsEl.style.setProperty("--dst-yt-scale", String(num(s.subtitleFontScale, 50, 250, 100) / 100));
+      subsEl.style.setProperty("--dst-yt-tr-color", color(s.subtitleTrColor, "#ffffff"));
+      subsEl.style.setProperty("--dst-yt-src-color", color(s.subtitleSrcColor, "#e6e6e6"));
+      subsEl.style.setProperty("--dst-yt-bg", `rgba(8, 8, 8, ${bg})`);
+      subsEl.style.setProperty("--dst-yt-weight", s.subtitleBold ? "700" : "400");
+      // 背景很淡时加描边阴影，浅色画面上也看得清
+      subsEl.style.setProperty("--dst-yt-shadow", bg < 0.35 ? "0 0 2px #000, 0 0 3px #000, 1px 1px 2px #000" : "none");
     }
 
     function renderLines(tr, src) {
@@ -557,6 +579,7 @@
 
     // ── 设置变化 ──
     api.onSettings((changes) => {
+      if (Object.keys(changes).some((k) => /^subtitle(FontScale|TrColor|SrcColor|BgOpacity|Bold)$/.test(k))) applyStyle();
       if (changes.subtitleEnabled) {
         ensureButton();
         if (!settings().subtitleEnabled && state.on) setOn(false);

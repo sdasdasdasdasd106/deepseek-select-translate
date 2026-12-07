@@ -64,6 +64,8 @@ async function init() {
       if (input.type === "checkbox") value = input.checked;
       else if (key === "inputTriggerCount") value = clampNum(input.value, 2, 5, DEFAULT_SETTINGS[key]);
       else if (key === "inputTriggerInterval") value = clampNum(input.value, 100, 1000, DEFAULT_SETTINGS[key]);
+      else if (key === "subtitleFontScale") value = clampNum(input.value, 60, 200, DEFAULT_SETTINGS[key]);
+      else if (key === "subtitleBgOpacity") value = clampNum(input.value, 0, 100, DEFAULT_SETTINGS[key]);
       else if (input.tagName === "TEXTAREA") value = input.value.trim();
       else value = input.value.trim() || DEFAULT_SETTINGS[key];
 
@@ -82,6 +84,71 @@ async function init() {
     await chrome.storage.local.set({ apiKey: $("apiKey").value.trim() });
     flashSaved();
   });
+
+  setupSubtitleStyle();
+}
+
+// ───────── 字幕样式：预览、色块、拖动时实时保存 ─────────
+const SUB_STYLE_KEYS = ["subtitleFontScale", "subtitleBgOpacity", "subtitleTrColor", "subtitleSrcColor", "subtitleBold"];
+
+function renderSubPreview() {
+  const box = $("subPreview");
+  const scale = Number($("subtitleFontScale").value) / 100;
+  const bg = Number($("subtitleBgOpacity").value) / 100;
+  box.style.setProperty("--scale", scale);
+  box.style.setProperty("--tr", $("subtitleTrColor").value);
+  box.style.setProperty("--src", $("subtitleSrcColor").value);
+  box.style.setProperty("--bg", `rgba(8, 8, 8, ${bg})`);
+  box.style.setProperty("--weight", $("subtitleBold").checked ? 700 : 400);
+  box.style.setProperty("--shadow", bg < 0.35 ? "0 0 2px #000, 0 0 3px #000, 1px 1px 2px #000" : "none");
+  $("subtitleFontScaleVal").textContent = Math.round(scale * 100) + "%";
+  $("subtitleBgOpacityVal").textContent = Math.round(bg * 100) + "%";
+  for (const wrap of document.querySelectorAll(".swatches")) {
+    const cur = $(wrap.dataset.for).value.toLowerCase();
+    let preset = false;
+    for (const b of wrap.querySelectorAll(".sw")) {
+      const on = b.dataset.color === cur;
+      preset ||= on;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
+    }
+    const custom = wrap.querySelector(".sw-custom");
+    custom.classList.toggle("on", !preset);
+    custom.style.setProperty("--c", cur);
+  }
+}
+
+function setupSubtitleStyle() {
+  for (const key of SUB_STYLE_KEYS) {
+    const input = $(key);
+    input.addEventListener("change", renderSubPreview);
+    if (input.type === "checkbox") continue;
+    // 拖动滑块、在取色器里挑颜色时就实时保存（停顿 0.25 秒后），视频里的字幕跟着变
+    let t;
+    input.addEventListener("input", () => {
+      renderSubPreview();
+      clearTimeout(t);
+      t = setTimeout(() => input.dispatchEvent(new Event("change")), 250);
+    });
+  }
+  for (const b of document.querySelectorAll(".swatches .sw")) {
+    b.addEventListener("click", () => {
+      const input = $(b.closest(".swatches").dataset.for);
+      input.value = b.dataset.color;
+      input.dispatchEvent(new Event("change"));
+    });
+  }
+  $("subtitleStyleReset").addEventListener("click", async () => {
+    const d = Object.fromEntries(SUB_STYLE_KEYS.map((k) => [k, DEFAULT_SETTINGS[k]]));
+    for (const [k, v] of Object.entries(d)) {
+      if ($(k).type === "checkbox") $(k).checked = v;
+      else $(k).value = v;
+    }
+    await chrome.storage.sync.set(d);
+    renderSubPreview();
+    flashSaved();
+  });
+  renderSubPreview();
 }
 
 /** 非 DeepSeek 官方地址需要额外申请访问权限 */

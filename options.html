@@ -290,6 +290,34 @@
             很多课程、TED 演讲和大频道的视频带有官方中文字幕，这时会直接显示官方字幕和原文，比机器翻译准，也不花钱；YouTube 自动生成的字幕不算。</small>
         </div>
         <div class="panel">
+          <h2>字幕样式</h2>
+          <div class="sub-preview" id="subPreview" aria-hidden="true">
+            <div class="sp-tr"><span>我们来看看神经网络是怎么识别手写数字的</span></div>
+            <div class="sp-src"><span>Let's see how a neural network recognizes handwritten digits</span></div>
+          </div>
+          <div class="grid">
+            <label class="field">
+              <span>字号 <b class="val" id="subtitleFontScaleVal"></b></span>
+              <input id="subtitleFontScale" type="range" min="60" max="200" step="10" />
+            </label>
+            <label class="field">
+              <span>背景深浅 <b class="val" id="subtitleBgOpacityVal"></b></span>
+              <input id="subtitleBgOpacity" type="range" min="0" max="100" step="5" />
+            </label>
+            <div class="field">
+              <span>译文颜色</span>
+              <div class="swatches" data-for="subtitleTrColor"><button type="button" class="sw" data-color="#ffffff" style="--c:#ffffff" aria-label="白色" title="白色"></button><button type="button" class="sw" data-color="#ffe34d" style="--c:#ffe34d" aria-label="黄色" title="黄色"></button><button type="button" class="sw" data-color="#7fe3ff" style="--c:#7fe3ff" aria-label="青色" title="青色"></button><button type="button" class="sw" data-color="#a6f28f" style="--c:#a6f28f" aria-label="绿色" title="绿色"></button><button type="button" class="sw" data-color="#ffb3d1" style="--c:#ffb3d1" aria-label="粉色" title="粉色"></button><label class="sw-custom" title="自定义颜色"><input id="subtitleTrColor" type="color" aria-label="自定义颜色" /></label></div>
+            </div>
+            <div class="field">
+              <span>原文颜色</span>
+              <div class="swatches" data-for="subtitleSrcColor"><button type="button" class="sw" data-color="#e6e6e6" style="--c:#e6e6e6" aria-label="浅灰" title="浅灰"></button><button type="button" class="sw" data-color="#ffffff" style="--c:#ffffff" aria-label="白色" title="白色"></button><button type="button" class="sw" data-color="#b3b3b3" style="--c:#b3b3b3" aria-label="灰色" title="灰色"></button><button type="button" class="sw" data-color="#ffe34d" style="--c:#ffe34d" aria-label="黄色" title="黄色"></button><button type="button" class="sw" data-color="#7fe3ff" style="--c:#7fe3ff" aria-label="青色" title="青色"></button><label class="sw-custom" title="自定义颜色"><input id="subtitleSrcColor" type="color" aria-label="自定义颜色" /></label></div>
+            </div>
+          </div>
+          <label class="check"><input id="subtitleBold" type="checkbox" /> 字幕加粗</label>
+          <div class="row-actions"><button type="button" id="subtitleStyleReset" class="secondary">恢复默认样式</button></div>
+          <small>改了马上生效，正在播放的视频不用刷新。字号会跟着播放器大小自动变化（全屏时更大），这里调的是在此基础上的放大或缩小。背景调到很淡时，字会自动加黑色描边。</small>
+        </div>
+        <div class="panel">
           <h2>补充要求（可不填）</h2>
           <textarea id="subtitleExtraPrompt" rows="4" aria-label="视频字幕补充要求" placeholder="例如：这是编程教程，代码和命令保留英文。"></textarea>
           <small>会原样加进字幕翻译的提示词里。当前人设如果勾选了「用于划词、网页和视频字幕翻译」，也会一起生效。</small>

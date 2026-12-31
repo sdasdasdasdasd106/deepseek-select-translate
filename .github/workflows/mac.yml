@@ -1,0 +1,45 @@
+# 云端打包 Mac App：mac/ 目录有改动时自动打包，zip 在这次运行页面底部的 Artifacts 里下载。
+name: Mac App
+
+on:
+  push:
+    branches: [main, mac-app]
+    paths:
+      - "mac/**"
+      - ".github/workflows/mac.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        working-directory: mac
+        run: swift test
+      - name: Build
+        env:
+          BUILD: ${{ github.run_number }}
+        run: mac/build.sh
+      - name: Launch check
+        run: |
+          lipo -archs "mac/dist/输入翻译.app/Contents/MacOS/DSTranslate"
+          codesign -d -r- "mac/dist/输入翻译.app"
+          open "mac/dist/输入翻译.app"
+          sleep 8
+          pgrep -x DSTranslate
+          screencapture -x launch.png || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dstranslate-mac-${{ github.run_number }}
+          path: mac/dist/*.zip
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: launch-screenshot
+          path: launch.png
+          if-no-files-found: ignore
+          retention-days: 7

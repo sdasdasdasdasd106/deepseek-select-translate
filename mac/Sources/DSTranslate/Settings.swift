@@ -6,13 +6,17 @@ struct HotKey: Identifiable, Hashable {
     let keyCode: Int
     let modifiers: Int
 
-    /// 马来语专用键：修饰键跟主快捷键一样，字母换成 M
+    /// 马来语专用键：修饰键跟主快捷键一样，字母换成 M；主触发是三下空格时用 ⌥ M
     var malay: HotKey {
+        if isTripleSpace { return HotKey(id: "⌥ M", keyCode: kVK_ANSI_M, modifiers: optionKey) }
         let symbols = id.split(separator: " ").dropLast().joined(separator: " ")
         return HotKey(id: symbols + " M", keyCode: kVK_ANSI_M, modifiers: modifiers)
     }
 
+    var isTripleSpace: Bool { keyCode < 0 }
+
     static let all: [HotKey] = [
+        .init(id: "连按三下空格", keyCode: -1, modifiers: 0),
         .init(id: "⌥ T", keyCode: kVK_ANSI_T, modifiers: optionKey),
         .init(id: "⌃ ⌥ T", keyCode: kVK_ANSI_T, modifiers: controlKey | optionKey),
         .init(id: "⌥ ⇧ T", keyCode: kVK_ANSI_T, modifiers: optionKey | shiftKey),
@@ -36,7 +40,7 @@ final class Settings: ObservableObject {
     @Published var wechatOnly: Bool { didSet { d.set(wechatOnly, forKey: "wechatOnly") } }
     @Published var hotKeyID: String { didSet { d.set(hotKeyID, forKey: "hotKey"); onHotKeyChange?() } }
     @Published var hotKeyOK = true
-    @Published var trusted = false
+    @Published var trusted = false { didSet { onHotKeyChange?() } }
     @Published private(set) var log: [String] = []
 
     var onHotKeyChange: (() -> Void)?

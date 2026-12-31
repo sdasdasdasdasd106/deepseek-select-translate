@@ -15,6 +15,12 @@ final class InputReplacer {
     private var undo = UndoMemory()
     private var busy = false
 
+    /// 三下空格在别的 App 里很常见，不该弹提示，直接忽略
+    func triggerBySpaces(target: String) {
+        if settings.wechatOnly, NSWorkspace.shared.frontmostApplication?.bundleIdentifier != Self.wechat { return }
+        trigger(target: target)
+    }
+
     func trigger(target: String) {
         guard !busy else { return }
         busy = true
@@ -47,7 +53,7 @@ final class InputReplacer {
         let saved = snapshot()
         let source: String
         do {
-            source = try await readInput(app)
+            source = try await readInput(app).trimmingCharacters(in: .whitespacesAndNewlines)
             restore(saved)
         } catch {
             restore(saved)

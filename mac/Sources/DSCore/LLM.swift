@@ -126,6 +126,28 @@ func normalized(_ s: String) -> String {
         .trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
+/// macOS 的「连按两下空格插入句号」会在末尾多加一个句号，比对时忽略
+func dropPeriod(_ s: String) -> String {
+    let t = normalized(s)
+    return t.hasSuffix(".") || t.hasSuffix("。") ? String(t.dropLast()) : t
+}
+
+/// 识别连按三下空格。中文输入法选词也用空格，可能会多按一下，所以停下来以后才算数。
+public struct TripleSpace {
+    public static let maxGap = 0.45
+    private var count = 0, last = -Double.infinity
+    public init() {}
+
+    /// 返回 true 表示已经够三下，等 maxGap 内没有新按键就触发
+    public mutating func press(isSpace: Bool, at time: Double) -> Bool {
+        guard isSpace else { count = 0; return false }
+        count = time - last <= Self.maxGap ? count + 1 : 1
+        last = time
+        return count >= 3
+    }
+    public mutating func reset() { count = 0 }
+}
+
 /// 记住上一次替换，再按一次快捷键时恢复原文。
 public struct UndoMemory {
     private var original = "", output = "", target = "", at = Date.distantPast
@@ -134,7 +156,7 @@ public struct UndoMemory {
         (self.original, self.output, self.target, at) = (original, output, target, now)
     }
     public func original(for current: String, now: Date = Date()) -> (text: String, target: String)? {
-        guard !output.isEmpty, now.timeIntervalSince(at) < 300, sameText(current, output),
+        guard !output.isEmpty, now.timeIntervalSince(at) < 300, sameText(dropPeriod(current), dropPeriod(output)),
               !sameText(original, output) else { return nil }
         return (original, target)
     }

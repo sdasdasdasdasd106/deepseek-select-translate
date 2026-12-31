@@ -1,21 +1,32 @@
 import AppKit
 import Carbon.HIToolbox
+import DSCore
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let settings = Settings.shared
     private lazy var replacer = InputReplacer()
     private var statusItem: NSStatusItem?
     private var window: NSWindow?
     private var hotKeyRefs: [EventHotKeyRef] = []
     private var timer: Timer?
+    private var monitor: Any?
+    private var spaces = TripleSpace()
+    private var pendingSpaces: Task<Void, Never>?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = editMenu()
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.title = "译"
         let menu = NSMenu()
+        menu.delegate = self
+        for lang in LLM.langs {
+            let li = menu.addItem(withTitle: "翻译成 " + lang.name, action: #selector(pickLang(_:)), keyEquivalent: "")
+            li.target = self
+            li.representedObject = lang.id
+        }
+        menu.addItem(.separator())
         menu.addItem(withTitle: "设置…", action: #selector(openSettings), keyEquivalent: ",").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "退出输入翻译", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -54,6 +65,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window?.makeKeyAndOrderFront(nil)
     }
 
+    @objc private func pickLang(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? String { settings.target = id }
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        for item in menu.items {
+            if let id = item.representedObject as? String { item.state = id == settings.target ? .on : .off }
+        }
+    }
+
+    /// 只数连按的空格，不记录按了哪些键。需要辅助功能授权，所以授权后要重新注册。
+    private func updateSpaceMonitor() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        pendingSpaces?.cancel()
+        spaces.reset()
+        guard settings.hotKey.isTripleSpace, settings.trusted else { return }
+        monitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] e in
+            let plain = e.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty
+            let isSpace = Int(e.keyCode) == kVK_Space && plain && !e.isARepeat
+            let time = e.timestamp
+            MainActor.assumeIsolated { self?.keyDown(isSpace: isSpace, at: time) }
+        }
+        if monitor == nil { settings.addLog("无法监听空格键") }
+    }
+
+    private func keyDown(isSpace: Bool, at time: Double) {
+        pendingSpaces?.cancel()
+        guard spaces.press(isSpace: isSpace, at: time) else { return }
+        pendingSpaces = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(TripleSpace.maxGap * 1_000_000_000))
+            guard !Task.isCancelled, let self else { return }
+            self.spaces.reset()
+            self.replacer.triggerBySpaces(target: self.settings.target)
+        }
+    }
+
     func hotKeyPressed(_ id: UInt32) { replacer.trigger(target: id == 2 ? "ms" : settings.target) }
 
     private func installHotKeyHandler() {
@@ -72,7 +120,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotKeyRefs.forEach { UnregisterEventHotKey($0) }
         hotKeyRefs = []
         settings.hotKeyOK = true
-        for (n, k) in [settings.hotKey, settings.hotKey.malay].enumerated() {
+        updateSpaceMonitor()
+        for (n, k) in [settings.hotKey, settings.hotKey.malay].enumerated() where !k.isTripleSpace {
             var ref: EventHotKeyRef?
             let id = EventHotKeyID(signature: OSType(0x4453_5452), id: UInt32(n + 1))
             let status = RegisterEventHotKey(UInt32(k.keyCode), UInt32(k.modifiers), id, GetApplicationEventTarget(), 0, &ref)

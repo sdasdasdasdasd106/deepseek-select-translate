@@ -35,6 +35,25 @@ final class CoreTests: XCTestCase {
         }
     }
 
+    func testTripleSpace() {
+        var t = TripleSpace()
+        XCTAssertFalse(t.press(isSpace: true, at: 0))
+        XCTAssertFalse(t.press(isSpace: true, at: 0.2))
+        XCTAssertTrue(t.press(isSpace: true, at: 0.4))
+        XCTAssertTrue(t.press(isSpace: true, at: 0.6)) // 第一下被输入法用来选词
+        XCTAssertFalse(t.press(isSpace: false, at: 0.7))
+        XCTAssertFalse(t.press(isSpace: true, at: 0.8))
+        XCTAssertFalse(t.press(isSpace: true, at: 1.0))
+        XCTAssertFalse(t.press(isSpace: true, at: 2.0)) // 隔太久，重新数
+    }
+
+    func testUndoWithSpaces() {
+        var u = UndoMemory()
+        u.remember(original: "你好", output: "Hello", target: "en")
+        XCTAssertEqual(u.original(for: "Hello   ")?.text, "你好")
+        XCTAssertEqual(u.original(for: "Hello.  ")?.text, "你好") // 系统把两下空格变成句号
+    }
+
     func testUndo() {
         var u = UndoMemory()
         XCTAssertNil(u.original(for: ""))

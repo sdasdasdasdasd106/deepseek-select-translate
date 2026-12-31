@@ -14,6 +14,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var monitor: Any?
     private var spaces = TripleSpace()
     private var pendingSpaces: Task<Void, Never>?
+    private var typedIn: pid_t?
+    private let appItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = editMenu()
@@ -21,11 +23,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.button?.title = "译"
         let menu = NSMenu()
         menu.delegate = self
+        menu.autoenablesItems = false
         for lang in LLM.langs {
-            let li = menu.addItem(withTitle: "翻译成 " + lang.name, action: #selector(pickLang(_:)), keyEquivalent: "")
+            let li = menu.addItem(withTitle: "三下空格翻译成 " + lang.name, action: #selector(pickLang(_:)), keyEquivalent: "")
             li.target = self
             li.representedObject = lang.id
         }
+        menu.addItem(.separator())
+        menu.addItem(appItem)
         menu.addItem(.separator())
         menu.addItem(withTitle: "设置…", action: #selector(openSettings), keyEquivalent: ",").target = self
         menu.addItem(.separator())
@@ -69,10 +74,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let id = sender.representedObject as? String { settings.target = id }
     }
 
+    @objc private func pickMode(_ sender: NSMenuItem) {
+        guard let v = sender.representedObject as? [String], v.count == 2, let mode = AppMode(rawValue: v[1]) else { return }
+        settings.setMode(mode, for: v[0])
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         for item in menu.items {
             if let id = item.representedObject as? String { item.state = id == settings.target ? .on : .off }
         }
+        // 直接在菜单里设置当前 App 怎么用
+        let app = NSWorkspace.shared.frontmostApplication
+        guard let id = app?.bundleIdentifier, id != AppRules.own else {
+            appItem.isHidden = true
+            return
+        }
+        appItem.isHidden = false
+        appItem.title = "在「\(app?.localizedName ?? id)」里"
+        appItem.isEnabled = !settings.wechatOnly
+        let sub = NSMenu()
+        for mode in AppMode.allCases {
+            let m = sub.addItem(withTitle: mode.name, action: #selector(pickMode(_:)), keyEquivalent: "")
+            m.target = self
+            m.representedObject = [id, mode.rawValue]
+            m.state = settings.mode(for: id) == mode ? .on : .off
+        }
+        appItem.submenu = settings.wechatOnly ? nil : sub
+        if settings.wechatOnly { appItem.title = "只在微信里生效（可在设置里改）" }
     }
 
     /// 只数连按的空格，不记录按了哪些键。需要辅助功能授权，所以授权后要重新注册。
@@ -81,7 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         monitor = nil
         pendingSpaces?.cancel()
         spaces.reset()
-        guard settings.hotKey.isTripleSpace, settings.trusted else { return }
+        guard settings.tripleSpace, settings.trusted else { return }
         monitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] e in
             let plain = e.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty
             let isSpace = Int(e.keyCode) == kVK_Space && plain && !e.isARepeat
@@ -93,7 +121,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func keyDown(isSpace: Bool, at time: Double) {
         pendingSpaces?.cancel()
+        let app = NSWorkspace.shared.frontmostApplication
+        if !isSpace { typedIn = app?.processIdentifier }
         guard spaces.press(isSpace: isSpace, at: time) else { return }
+        // 在别的 App 里要先打过字才算，免得看视频、玩游戏时连按空格误触发
+        guard app?.bundleIdentifier == AppRules.wechat || typedIn == app?.processIdentifier else { return }
         pendingSpaces = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(TripleSpace.maxGap * 1_000_000_000))
             guard !Task.isCancelled, let self else { return }
@@ -102,7 +134,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    func hotKeyPressed(_ id: UInt32) { replacer.trigger(target: id == 2 ? "ms" : settings.target) }
+    func hotKeyPressed(_ id: UInt32) {
+        let n = Int(id) - 1
+        if LLM.langs.indices.contains(n) { replacer.trigger(target: LLM.langs[n].id) }
+    }
 
     private func installHotKeyHandler() {
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
@@ -123,18 +158,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func registerHotKey() {
         suspendHotKeys()
-        settings.hotKeyOK = true
         updateSpaceMonitor()
-        for (n, k) in [settings.hotKey, settings.malayKey].enumerated() where k.isCombo {
+        var failed: Set<HotKey> = []
+        for (n, lang) in LLM.langs.enumerated() {
+            guard let k = settings.hotKeys[lang.id] else { continue }
             var ref: EventHotKeyRef?
             let id = EventHotKeyID(signature: OSType(0x4453_5452), id: UInt32(n + 1))
             let status = RegisterEventHotKey(UInt32(k.keyCode), UInt32(k.modifiers), id, GetApplicationEventTarget(), 0, &ref)
             if let ref { hotKeyRefs.append(ref) }
             if status != noErr {
-                settings.hotKeyOK = false
-                settings.addLog("快捷键 \(k.id) 注册失败（\(status)）")
+                failed.insert(k)
+                settings.addLog("快捷键 \(k.name) 注册失败（\(status)）")
             }
         }
+        settings.failedKeys = failed
     }
 
     /// 菜单栏 App 没有默认菜单，不加这个，设置窗口里按 ⌘V 粘贴不了 API Key

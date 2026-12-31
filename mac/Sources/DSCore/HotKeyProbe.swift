@@ -59,7 +59,7 @@ public enum HotKeyProbe {
         }
     }
 
-    static func carbonModifiers(_ f: NSEvent.ModifierFlags) -> Int {
+    public static func carbonModifiers(_ f: NSEvent.ModifierFlags) -> Int {
         (f.contains(.command) ? cmdKey : 0) | (f.contains(.option) ? optionKey : 0)
             | (f.contains(.control) ? controlKey : 0) | (f.contains(.shift) ? shiftKey : 0)
     }

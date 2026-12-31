@@ -34,6 +34,8 @@ jobs:
         env:
           BUILD: ${{ github.run_number }}
         run: mac/build.sh
+      - name: End-to-end check
+        run: mac/ci/e2e.sh
       - name: Launch check
         run: |
           lipo -archs "mac/dist/输入翻译.app/Contents/MacOS/DSTranslate"

@@ -107,6 +107,8 @@ public enum LLM {
     }
 
     public static func translate(_ text: String, system: String, apiKey: String, model: String, baseURL: String) async throws -> String {
+        // 云端测试用：不联网，直接返回固定格式的结果
+        if ProcessInfo.processInfo.environment["DSTRANSLATE_FAKE"] == "1" { return "T(\(text))" }
         let req = try request(text: text, system: system, apiKey: apiKey, model: model, baseURL: baseURL)
         let data: Data, resp: URLResponse
         do { (data, resp) = try await URLSession.shared.data(for: req) } catch {

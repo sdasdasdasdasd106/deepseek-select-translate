@@ -3,22 +3,30 @@ import ApplicationServices
 import DSCore
 
 struct ConflictResult: Identifiable {
+    let lang: String
     let hotKey: HotKey
     let conflicts: [String]
     let notes: [String]
-    var id: String { hotKey.id }
+    var id: String { lang + hotKey.stored }
 }
 
 struct ConflictReport {
     var results: [ConflictResult]
+    var spaceNotes: [String]
     var footnote: String
 }
 
 @MainActor
 enum ConflictChecker {
-    static func run(wechatOnly: Bool, trusted: Bool) async -> ConflictReport {
-        let candidates = HotKey.main + HotKey.malay
-        let combos = candidates.filter(\.isCombo)
+    static func run(_ settings: Settings) async -> ConflictReport {
+        let trusted = settings.trusted, current = settings.hotKeys
+        // 每种语言：正在用的，加上几个备选
+        let candidates = LLM.langs.flatMap { lang -> [(lang: String, key: HotKey)] in
+            var keys = HotKey.suggestions(lang.id)
+            if let k = current[lang.id], !keys.contains(k) { keys.insert(k, at: 0) }
+            return keys.map { (lang.id, $0) }
+        }
+        let combos = Array(Set(candidates.map(\.key)))
 
         // 系统快捷键查列表就行，不用实测，免得触发系统功能
         let system = HotKeyProbe.systemShortcuts()
@@ -43,31 +51,29 @@ enum ConflictChecker {
             (menus, skipped) = await Task.detached { scanMenus(apps, combos) }.value
         }
 
-        let results = candidates.filter { !$0.isNone }.map { k -> ConflictResult in
+        let results = candidates.map { lang, k -> ConflictResult in
             var conflicts: [String] = [], notes: [String] = []
-            if k.isTripleSpace {
-                if periodShortcutOn {
-                    notes.append("系统开着「连按两下空格键插入句号」，可能多打出一个句号。可以在「系统设置 → 键盘 → 输入法 → 编辑」里关掉")
-                }
-                if !wechatOnly { notes.append("现在所有 App 都生效，会和浏览器里的翻译插件同时触发。建议打开「只在微信里生效」") }
-            } else {
-                if isSystem(k) {
-                    conflicts.append("系统快捷键（系统设置 → 键盘 → 键盘快捷键）")
-                }
-                switch live[combo(k)] {
-                case .taken: conflicts.append("被另一个 App 截走了（查不出是哪个 App）")
-                case .untested: notes.append("这次没测成，请让设置窗口保持在最前面再试")
-                case .free, nil: break
-                }
-                if !trusted { notes.append("还没有授权辅助功能，只查了系统快捷键") }
-                conflicts += menus[k] ?? []
+            if isSystem(k) { conflicts.append("系统快捷键（系统设置 → 键盘 → 键盘快捷键）") }
+            switch live[combo(k)] {
+            case .taken: conflicts.append("被另一个 App 截走了（查不出是哪个 App）")
+            case .untested: notes.append("这次没测成，请让设置窗口保持在最前面再试")
+            case .free, nil: break
             }
-            return ConflictResult(hotKey: k, conflicts: conflicts, notes: notes)
+            if !trusted { notes.append("还没有授权辅助功能，只查了系统快捷键") }
+            conflicts += menus[k] ?? []
+            if let other = LLM.langs.first(where: { $0.id != lang && current[$0.id] == k }) {
+                conflicts.append("已经用来翻译成\(other.name)")
+            }
+            return ConflictResult(lang: lang, hotKey: k, conflicts: conflicts, notes: notes)
+        }
+        var spaceNotes: [String] = []
+        if settings.tripleSpace, periodShortcutOn {
+            spaceNotes.append("系统开着「连按两下空格键插入句号」，三下空格可能多打出一个句号。可以在「系统设置 → 键盘 → 输入法 → 编辑」里关掉")
         }
 
         var foot = "查了系统快捷键、正在运行的 App 占用的全局快捷键和菜单快捷键。没打开的 App，以及只监听键盘、不截走按键的软件（比如部分输入法）查不到。"
         if !skipped.isEmpty { foot += "\n这些 App 没查完：\(skipped.joined(separator: "、"))" }
-        return ConflictReport(results: results, footnote: foot)
+        return ConflictReport(results: results, spaceNotes: spaceNotes, footnote: foot)
     }
 
     private static var periodShortcutOn: Bool {
@@ -88,7 +94,7 @@ enum ConflictChecker {
                 continue
             }
             let done = walk(bar as! AXUIElement, depth: 0, deadline: deadline) { char, mods, title in
-                for k in combos where k.letter == char.uppercased() && k.modifiers == HotKeyProbe.carbonModifiers(menu: mods) {
+                for k in combos where k.keyName == char.uppercased() && k.modifiers == HotKeyProbe.carbonModifiers(menu: mods) {
                     found[k, default: []].append("\(app.name) 的菜单「\(title)」")
                 }
             }

@@ -6,21 +6,28 @@ struct HotKey: Identifiable, Hashable {
     let keyCode: Int
     let modifiers: Int
 
-    /// 马来语专用键：修饰键跟主快捷键一样，字母换成 M；主触发是三下空格时用 ⌥ M
-    var malay: HotKey {
-        if isTripleSpace { return HotKey(id: "⌥ M", keyCode: kVK_ANSI_M, modifiers: optionKey) }
-        let symbols = id.split(separator: " ").dropLast().joined(separator: " ")
-        return HotKey(id: symbols + " M", keyCode: kVK_ANSI_M, modifiers: modifiers)
-    }
+    var isTripleSpace: Bool { keyCode == -1 }
+    var isNone: Bool { keyCode == -2 }
+    var isCombo: Bool { keyCode >= 0 }
+    /// 菜单快捷键用字符比对
+    var letter: String { keyCode == kVK_ANSI_T ? "T" : keyCode == kVK_ANSI_M ? "M" : keyCode == kVK_ANSI_E ? "E" : " " }
 
-    var isTripleSpace: Bool { keyCode < 0 }
-
-    static let all: [HotKey] = [
+    /// 翻译成默认语言
+    static let main: [HotKey] = [
         .init(id: "连按三下空格", keyCode: -1, modifiers: 0),
         .init(id: "⌥ T", keyCode: kVK_ANSI_T, modifiers: optionKey),
         .init(id: "⌃ ⌥ T", keyCode: kVK_ANSI_T, modifiers: controlKey | optionKey),
         .init(id: "⌥ ⇧ T", keyCode: kVK_ANSI_T, modifiers: optionKey | shiftKey),
+        .init(id: "⌃ ⌥ E", keyCode: kVK_ANSI_E, modifiers: controlKey | optionKey),
         .init(id: "⌥ 空格", keyCode: kVK_Space, modifiers: optionKey),
+    ]
+
+    /// 直接翻译成马来语
+    static let malay: [HotKey] = [
+        .init(id: "⌥ M", keyCode: kVK_ANSI_M, modifiers: optionKey),
+        .init(id: "⌃ ⌥ M", keyCode: kVK_ANSI_M, modifiers: controlKey | optionKey),
+        .init(id: "⌥ ⇧ M", keyCode: kVK_ANSI_M, modifiers: optionKey | shiftKey),
+        .init(id: "不使用", keyCode: -2, modifiers: 0),
     ]
 }
 
@@ -39,12 +46,14 @@ final class Settings: ObservableObject {
     @Published var extra: String { didSet { d.set(extra, forKey: "extra") } }
     @Published var wechatOnly: Bool { didSet { d.set(wechatOnly, forKey: "wechatOnly") } }
     @Published var hotKeyID: String { didSet { d.set(hotKeyID, forKey: "hotKey"); onHotKeyChange?() } }
+    @Published var malayKeyID: String { didSet { d.set(malayKeyID, forKey: "malayKey"); onHotKeyChange?() } }
     @Published var hotKeyOK = true
     @Published var trusted = false { didSet { onHotKeyChange?() } }
     @Published private(set) var log: [String] = []
 
     var onHotKeyChange: (() -> Void)?
-    var hotKey: HotKey { HotKey.all.first { $0.id == hotKeyID } ?? HotKey.all[0] }
+    var hotKey: HotKey { HotKey.main.first { $0.id == hotKeyID } ?? HotKey.main[0] }
+    var malayKey: HotKey { HotKey.malay.first { $0.id == malayKeyID } ?? HotKey.malay[0] }
 
     private static var keyFile: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -59,7 +68,8 @@ final class Settings: ObservableObject {
         style = d.string(forKey: "style") ?? "natural"
         extra = d.string(forKey: "extra") ?? ""
         wechatOnly = d.object(forKey: "wechatOnly") as? Bool ?? true
-        hotKeyID = d.string(forKey: "hotKey") ?? HotKey.all[0].id
+        hotKeyID = d.string(forKey: "hotKey") ?? HotKey.main[0].id
+        malayKeyID = d.string(forKey: "malayKey") ?? HotKey.malay[0].id
     }
 
     var cleanKey: String { apiKey.trimmingCharacters(in: .whitespacesAndNewlines) }

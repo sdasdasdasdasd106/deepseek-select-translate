@@ -116,12 +116,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }, 1, &spec, nil, nil)
     }
 
-    private func registerHotKey() {
+    func suspendHotKeys() {
         hotKeyRefs.forEach { UnregisterEventHotKey($0) }
         hotKeyRefs = []
+    }
+
+    func registerHotKey() {
+        suspendHotKeys()
         settings.hotKeyOK = true
         updateSpaceMonitor()
-        for (n, k) in [settings.hotKey, settings.hotKey.malay].enumerated() where !k.isTripleSpace {
+        for (n, k) in [settings.hotKey, settings.malayKey].enumerated() where k.isCombo {
             var ref: EventHotKeyRef?
             let id = EventHotKeyID(signature: OSType(0x4453_5452), id: UInt32(n + 1))
             let status = RegisterEventHotKey(UInt32(k.keyCode), UInt32(k.modifiers), id, GetApplicationEventTarget(), 0, &ref)

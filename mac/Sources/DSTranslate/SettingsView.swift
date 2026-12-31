@@ -6,6 +6,8 @@ struct SettingsView: View {
     @ObservedObject var s = Settings.shared
     @State private var testing = false
     @State private var result = ""
+    @State private var checking = false
+    @State private var report: ConflictReport?
 
     var body: some View {
         Form {
@@ -37,10 +39,17 @@ struct SettingsView: View {
                 TextField("补充要求", text: $s.extra, prompt: Text("比如：称呼对方用 bro"))
             }
             Section("触发方式") {
-                Picker("翻译成默认语言", selection: $s.hotKeyID) { ForEach(HotKey.all) { Text($0.id).tag($0.id) } }
-                LabeledContent("翻译成马来语", value: s.hotKey.malay.id)
+                Picker("翻译成默认语言", selection: $s.hotKeyID) { ForEach(HotKey.main) { Text($0.id).tag($0.id) } }
+                Picker("直接翻译成马来语", selection: $s.malayKeyID) { ForEach(HotKey.malay) { Text($0.id).tag($0.id) } }
                 if !s.hotKeyOK { Text("这个快捷键被别的软件占用了，请换一个").foregroundStyle(.red) }
                 Toggle("只在微信里生效", isOn: $s.wechatOnly)
+            }
+            Section("快捷键冲突检测") {
+                Button(checking ? "检测中…" : "开始检测", action: check).disabled(checking)
+                if let report {
+                    ForEach(report.results) { row($0) }
+                    Text(report.footnote).font(.caption).foregroundStyle(.secondary)
+                }
             }
             Section("运行记录（不含聊天内容）") {
                 ScrollView {
@@ -59,6 +68,38 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(width: 480, height: 680)
+    }
+
+    private func check() {
+        checking = true
+        Task {
+            report = await ConflictChecker.run(wechatOnly: s.wechatOnly, trusted: s.trusted)
+            checking = false
+        }
+    }
+
+    private func row(_ r: ConflictResult) -> some View {
+        let isMalay = HotKey.malay.contains(r.hotKey)
+        let inUse = r.id == (isMalay ? s.malayKeyID : s.hotKeyID)
+        return HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack {
+                    Text(r.hotKey.id).fontWeight(.medium)
+                    if isMalay { Text("马来语").font(.caption).foregroundStyle(.secondary) }
+                }
+                if r.conflicts.isEmpty && r.notes.isEmpty {
+                    Text("没发现冲突").font(.caption).foregroundStyle(.green)
+                }
+                ForEach(r.conflicts, id: \.self) { Text("冲突：" + $0).font(.caption).foregroundStyle(.red) }
+                ForEach(r.notes, id: \.self) { Text("注意：" + $0).font(.caption).foregroundStyle(.orange) }
+            }
+            Spacer()
+            if inUse {
+                Text("使用中").foregroundStyle(.secondary)
+            } else {
+                Button("改用这个") { if isMalay { s.malayKeyID = r.id } else { s.hotKeyID = r.id } }
+            }
+        }
     }
 
     private func test() {

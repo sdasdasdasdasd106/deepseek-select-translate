@@ -32,12 +32,13 @@ struct SettingsView: View {
                 }
             }
             Section("翻译") {
-                Picker("翻译成", selection: $s.target) { ForEach(LLM.langs) { Text($0.name).tag($0.id) } }
+                Picker("主快捷键翻译成", selection: $s.target) { ForEach(LLM.langs) { Text($0.name).tag($0.id) } }
                 Picker("语气", selection: $s.style) { ForEach(LLM.styles) { Text($0.name).tag($0.id) } }
                 TextField("补充要求", text: $s.extra, prompt: Text("比如：称呼对方用 bro"))
             }
             Section("快捷键") {
-                Picker("翻译输入框", selection: $s.hotKeyID) { ForEach(HotKey.all) { Text($0.id).tag($0.id) } }
+                Picker("主快捷键", selection: $s.hotKeyID) { ForEach(HotKey.all) { Text($0.id).tag($0.id) } }
+                LabeledContent("翻译成马来语", value: s.hotKey.malay.id)
                 if !s.hotKeyOK { Text("这个快捷键被别的软件占用了，请换一个").foregroundStyle(.red) }
                 Toggle("只在微信里生效", isOn: $s.wechatOnly)
             }

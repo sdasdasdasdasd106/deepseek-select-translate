@@ -15,17 +15,8 @@ public struct LLMError: LocalizedError, Equatable {
 public enum LLM {
     public static let langs: [Option] = [
         .init(id: "en", name: "English"),
-        .init(id: "zh-CN", name: "简体中文"),
-        .init(id: "ja", name: "日本語"),
-        .init(id: "ko", name: "한국어"),
-        .init(id: "zh-TW", name: "繁體中文（台灣用語）"),
-        .init(id: "fr", name: "Français"),
-        .init(id: "de", name: "Deutsch"),
-        .init(id: "es", name: "Español"),
-        .init(id: "ru", name: "Русский"),
-        .init(id: "vi", name: "Tiếng Việt"),
-        .init(id: "th", name: "ไทย"),
         .init(id: "ms", name: "Bahasa Melayu"),
+        .init(id: "zh-CN", name: "简体中文"),
     ]
 
     public static let styles: [Option] = [
@@ -61,7 +52,7 @@ public enum LLM {
             "像母语者亲手写的，不要逐字直译；原文里的口头语、语气词要换成目标语言里对应的自然说法。",
             "不要增加原文没有的信息，也不要删掉原文的意思。",
             "保留微信表情代码（如 [微笑]、[Smile]），原样输出，不要翻译。",
-        ] + commonRules
+        ] + (to == "ms" ? ["使用马来西亚的马来语，不要用印尼语的词汇和说法。"] : []) + commonRules
         let numbered = rules.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
         let more = extra.trimmingCharacters(in: .whitespacesAndNewlines)
         return "你是用户的写作助手。用户在聊天软件的输入框里写了一段话，你的结果会直接替换原文并发送出去。\n"
@@ -137,15 +128,15 @@ func normalized(_ s: String) -> String {
 
 /// 记住上一次替换，再按一次快捷键时恢复原文。
 public struct UndoMemory {
-    private var original = "", output = "", at = Date.distantPast
+    private var original = "", output = "", target = "", at = Date.distantPast
     public init() {}
-    public mutating func remember(original: String, output: String, now: Date = Date()) {
-        (self.original, self.output, at) = (original, output, now)
+    public mutating func remember(original: String, output: String, target: String, now: Date = Date()) {
+        (self.original, self.output, self.target, at) = (original, output, target, now)
     }
-    public func original(for current: String, now: Date = Date()) -> String? {
+    public func original(for current: String, now: Date = Date()) -> (text: String, target: String)? {
         guard !output.isEmpty, now.timeIntervalSince(at) < 300, sameText(current, output),
               !sameText(original, output) else { return nil }
-        return original
+        return (original, target)
     }
     public mutating func clear() { self = UndoMemory() }
 }

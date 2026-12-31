@@ -8,7 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var replacer = InputReplacer()
     private var statusItem: NSStatusItem?
     private var window: NSWindow?
-    private var hotKeyRef: EventHotKeyRef?
+    private var hotKeyRefs: [EventHotKeyRef] = []
     private var timer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -54,24 +54,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window?.makeKeyAndOrderFront(nil)
     }
 
-    func hotKeyPressed() { replacer.trigger() }
+    func hotKeyPressed(_ id: UInt32) { replacer.trigger(target: id == 2 ? "ms" : settings.target) }
 
     private func installHotKeyHandler() {
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
-            Task { @MainActor in (NSApp.delegate as? AppDelegate)?.hotKeyPressed() }
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, _ in
+            var id = EventHotKeyID()
+            GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                              nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
+            let pressed = id.id
+            Task { @MainActor in (NSApp.delegate as? AppDelegate)?.hotKeyPressed(pressed) }
             return noErr
         }, 1, &spec, nil, nil)
     }
 
     private func registerHotKey() {
-        if let ref = hotKeyRef { UnregisterEventHotKey(ref) }
-        hotKeyRef = nil
-        let k = settings.hotKey
-        let id = EventHotKeyID(signature: OSType(0x4453_5452), id: 1)
-        let status = RegisterEventHotKey(UInt32(k.keyCode), UInt32(k.modifiers), id, GetApplicationEventTarget(), 0, &hotKeyRef)
-        settings.hotKeyOK = status == noErr
-        if status != noErr { settings.addLog("快捷键 \(k.id) 注册失败（\(status)）") }
+        hotKeyRefs.forEach { UnregisterEventHotKey($0) }
+        hotKeyRefs = []
+        settings.hotKeyOK = true
+        for (n, k) in [settings.hotKey, settings.hotKey.malay].enumerated() {
+            var ref: EventHotKeyRef?
+            let id = EventHotKeyID(signature: OSType(0x4453_5452), id: UInt32(n + 1))
+            let status = RegisterEventHotKey(UInt32(k.keyCode), UInt32(k.modifiers), id, GetApplicationEventTarget(), 0, &ref)
+            if let ref { hotKeyRefs.append(ref) }
+            if status != noErr {
+                settings.hotKeyOK = false
+                settings.addLog("快捷键 \(k.id) 注册失败（\(status)）")
+            }
+        }
     }
 
     /// 菜单栏 App 没有默认菜单，不加这个，设置窗口里按 ⌘V 粘贴不了 API Key

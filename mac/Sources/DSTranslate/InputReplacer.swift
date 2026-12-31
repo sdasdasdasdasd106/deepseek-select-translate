@@ -15,13 +15,13 @@ final class InputReplacer {
     private var undo = UndoMemory()
     private var busy = false
 
-    func trigger() {
+    func trigger(target: String) {
         guard !busy else { return }
         busy = true
         Task {
             defer { busy = false }
             do {
-                hud.show(try await run(), for: 1.5)
+                hud.show(try await run(target), for: 1.5)
             } catch {
                 settings.addLog("停止：\(error.localizedDescription)")
                 hud.show(error.localizedDescription, for: 4)
@@ -29,7 +29,7 @@ final class InputReplacer {
         }
     }
 
-    private func run() async throws -> String {
+    private func run(_ target: String) async throws -> String {
         guard let app = NSWorkspace.shared.frontmostApplication else { throw LLMError("没找到当前窗口") }
         settings.addLog("—— 按下快捷键，当前 App：\(app.bundleIdentifier ?? "未知")")
         if settings.wechatOnly, app.bundleIdentifier != Self.wechat {
@@ -55,13 +55,16 @@ final class InputReplacer {
         }
         settings.addLog("读到 \(source.count) 个字")
 
-        if let original = undo.original(for: source) {
-            try await replace(with: original, expecting: source, in: app)
+        // 框里还是刚翻好的译文：同一种语言就恢复原文，换了语言就从原文重新翻
+        let previous = undo.original(for: source)
+        if let previous, previous.target == target {
+            try await replace(with: previous.text, expecting: source, in: app)
             undo.clear()
             settings.addLog("已恢复原文")
             return "已恢复原文"
         }
 
+        let original = previous?.text ?? source
         guard source.count <= Self.maxLength else {
             throw LLMError("读到 \(source.count) 个字，超过 \(Self.maxLength) 字，没有翻译。请先点一下输入框再试")
         }
@@ -70,15 +73,15 @@ final class InputReplacer {
         hud.show("翻译中…", for: nil)
         let started = Date()
         let out = try await LLM.translate(
-            source,
-            system: LLM.inputSystemPrompt(to: settings.target, style: settings.style, extra: settings.extra),
+            original,
+            system: LLM.inputSystemPrompt(to: target, style: settings.style, extra: settings.extra),
             apiKey: settings.cleanKey, model: settings.model, baseURL: settings.baseURL)
         settings.addLog(String(format: "收到译文 %d 个字，用时 %.1f 秒", out.count, Date().timeIntervalSince(started)))
 
         try await replace(with: out, expecting: source, in: app)
-        undo.remember(original: source, output: out)
+        undo.remember(original: original, output: out, target: target)
         settings.addLog("替换成功")
-        return "已翻译 · 再按一次 \(settings.hotKey.id) 恢复原文"
+        return "已翻译成\(LLM.langName(target)) · 再按一次恢复原文"
     }
 
     // MARK: 读写输入框

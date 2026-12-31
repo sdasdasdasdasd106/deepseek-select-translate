@@ -6,6 +6,12 @@ struct HotKey: Identifiable, Hashable {
     let keyCode: Int
     let modifiers: Int
 
+    /// 马来语专用键：修饰键跟主快捷键一样，字母换成 M
+    var malay: HotKey {
+        let symbols = id.split(separator: " ").dropLast().joined(separator: " ")
+        return HotKey(id: symbols + " M", keyCode: kVK_ANSI_M, modifiers: modifiers)
+    }
+
     static let all: [HotKey] = [
         .init(id: "⌥ T", keyCode: kVK_ANSI_T, modifiers: optionKey),
         .init(id: "⌃ ⌥ T", keyCode: kVK_ANSI_T, modifiers: controlKey | optionKey),

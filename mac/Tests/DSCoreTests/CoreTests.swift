@@ -10,6 +10,12 @@ final class CoreTests: XCTestCase {
         XCTAssertFalse(LLM.inputSystemPrompt(to: "en", style: "x", extra: " ").contains("补充要求"))
     }
 
+    func testMalay() {
+        XCTAssertEqual(LLM.langs.map(\.id), ["en", "ms", "zh-CN"])
+        XCTAssertTrue(LLM.inputSystemPrompt(to: "ms", style: "casual", extra: "").contains("不要用印尼语"))
+        XCTAssertFalse(LLM.inputSystemPrompt(to: "en", style: "casual", extra: "").contains("印尼语"))
+    }
+
     func testRequest() throws {
         let r = try LLM.request(text: "你好", system: "s", apiKey: "k", model: "m", baseURL: "https://api.deepseek.com/")
         XCTAssertEqual(r.url?.absoluteString, "https://api.deepseek.com/chat/completions")
@@ -33,8 +39,9 @@ final class CoreTests: XCTestCase {
         var u = UndoMemory()
         XCTAssertNil(u.original(for: ""))
         let t = Date()
-        u.remember(original: "你好\n吗", output: "How are\nyou", now: t)
-        XCTAssertEqual(u.original(for: "How are\r\nyou ", now: t), "你好\n吗")
+        u.remember(original: "你好\n吗", output: "How are\nyou", target: "en", now: t)
+        XCTAssertEqual(u.original(for: "How are\r\nyou ", now: t)?.text, "你好\n吗")
+        XCTAssertEqual(u.original(for: "How are\nyou", now: t)?.target, "en")
         XCTAssertNil(u.original(for: "How are you!", now: t))
         XCTAssertNil(u.original(for: "How are\nyou", now: t.addingTimeInterval(301)))
     }

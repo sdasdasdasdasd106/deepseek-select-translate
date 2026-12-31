@@ -28,6 +28,11 @@ final class HUD {
         panel.contentView = box
     }
 
+    func hideNow() {
+        hide?.cancel()
+        panel.orderOut(nil)
+    }
+
     func show(_ text: String, for seconds: Double?) {
         hide?.cancel()
         label.stringValue = text

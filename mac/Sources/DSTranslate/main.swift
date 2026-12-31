@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var pendingSpaces: Task<Void, Never>?
     private var typedIn: pid_t?
     private let appItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let contextItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = editMenu()
@@ -31,6 +32,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(.separator())
         menu.addItem(appItem)
+        contextItem.target = self
+        contextItem.action = #selector(clearContext)
+        menu.addItem(contextItem)
         menu.addItem(.separator())
         menu.addItem(withTitle: "设置…", action: #selector(openSettings), keyEquivalent: ",").target = self
         menu.addItem(.separator())
@@ -74,6 +78,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let id = sender.representedObject as? String { settings.target = id }
     }
 
+    @objc private func clearContext() { replacer.clearContext() }
+
     @objc private func pickMode(_ sender: NSMenuItem) {
         guard let v = sender.representedObject as? [String], v.count == 2, let mode = AppMode(rawValue: v[1]) else { return }
         settings.setMode(mode, for: v[0])
@@ -83,6 +89,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for item in menu.items {
             if let id = item.representedObject as? String { item.state = id == settings.target ? .on : .off }
         }
+        let refs = replacer.contextCount
+        contextItem.isHidden = refs == 0
+        contextItem.title = "清空聊天上下文（\(refs) 条）"
         // 直接在菜单里设置当前 App 怎么用
         let app = NSWorkspace.shared.frontmostApplication
         guard let id = app?.bundleIdentifier, id != AppRules.own else {
@@ -136,7 +145,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func hotKeyPressed(_ id: UInt32) {
         let n = Int(id) - 1
-        if LLM.langs.indices.contains(n) { replacer.trigger(target: LLM.langs[n].id) }
+        guard LLM.actions.indices.contains(n) else { return }
+        let action = LLM.actions[n].id
+        if action == LLM.readAction.id { replacer.read() } else { replacer.trigger(target: action) }
     }
 
     private func installHotKeyHandler() {
@@ -160,7 +171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         suspendHotKeys()
         updateSpaceMonitor()
         var failed: Set<HotKey> = []
-        for (n, lang) in LLM.langs.enumerated() {
+        for (n, lang) in LLM.actions.enumerated() {
             guard let k = settings.hotKeys[lang.id] else { continue }
             var ref: EventHotKeyRef?
             let id = EventHotKeyID(signature: OSType(0x4453_5452), id: UInt32(n + 1))

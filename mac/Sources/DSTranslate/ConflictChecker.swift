@@ -20,8 +20,8 @@ struct ConflictReport {
 enum ConflictChecker {
     static func run(_ settings: Settings) async -> ConflictReport {
         let trusted = settings.trusted, current = settings.hotKeys
-        // 每种语言：正在用的，加上几个备选
-        let candidates = LLM.langs.flatMap { lang -> [(lang: String, key: HotKey)] in
+        // 每个动作：正在用的，加上几个备选
+        let candidates = LLM.actions.flatMap { lang -> [(lang: String, key: HotKey)] in
             var keys = HotKey.suggestions(lang.id)
             if let k = current[lang.id], !keys.contains(k) { keys.insert(k, at: 0) }
             return keys.map { (lang.id, $0) }
@@ -61,8 +61,8 @@ enum ConflictChecker {
             }
             if !trusted { notes.append("还没有授权辅助功能，只查了系统快捷键") }
             conflicts += menus[k] ?? []
-            if let other = LLM.langs.first(where: { $0.id != lang && current[$0.id] == k }) {
-                conflicts.append("已经用来翻译成\(other.name)")
+            if let other = LLM.actions.first(where: { $0.id != lang && current[$0.id] == k }) {
+                conflicts.append("已经用来\(LLM.actionName(other.id))")
             }
             return ConflictResult(lang: lang, hotKey: k, conflicts: conflicts, notes: notes)
         }

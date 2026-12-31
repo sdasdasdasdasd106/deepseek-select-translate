@@ -44,7 +44,7 @@ public enum LLM {
         langs.first { $0.id == code }?.name ?? code
     }
 
-    public static func inputSystemPrompt(to: String, style: String, extra: String) -> String {
+    public static func inputSystemPrompt(to: String, style: String, extra: String, context: [ChatContext.Line] = []) -> String {
         let target = langName(to)
         let desc = styleDesc[style] ?? styleDesc["natural"]!
         let rules = [
@@ -59,6 +59,7 @@ public enum LLM {
             + "任务：把它翻译成\(target)，风格：\(desc)。\n"
             + numbered
             + (more.isEmpty ? "" : "\n\n用户的补充要求（在不违反上面规则的前提下尽量遵守）：\n\(more)")
+            + contextBlock(context)
     }
 
     public static func request(text: String, system: String, apiKey: String, model: String, baseURL: String) throws -> URLRequest {
@@ -108,7 +109,9 @@ public enum LLM {
 
     public static func translate(_ text: String, system: String, apiKey: String, model: String, baseURL: String) async throws -> String {
         // 云端测试用：不联网，直接返回固定格式的结果
-        if ProcessInfo.processInfo.environment["DSTRANSLATE_FAKE"] == "1" { return "T(\(text))" }
+        if ProcessInfo.processInfo.environment["DSTRANSLATE_FAKE"] == "1" {
+            return (system.contains("聊天上下文") ? "C" : "T") + "(\(text))"
+        }
         let req = try request(text: text, system: system, apiKey: apiKey, model: model, baseURL: baseURL)
         let data: Data, resp: URLResponse
         do { (data, resp) = try await URLSession.shared.data(for: req) } catch {

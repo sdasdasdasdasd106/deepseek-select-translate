@@ -60,6 +60,15 @@ final class Settings: ObservableObject {
             if let k = oldMain.flatMap({ old[$0] }) { keys[d.string(forKey: "target") ?? "en"] = k }
             hotKeys = keys
         }
+        // 「看消息」是后来加的，第一次运行时给它一个默认快捷键
+        if !d.bool(forKey: "readKeyAdded") {
+            d.set(true, forKey: "readKeyAdded")
+            let k = HotKey(kVK_ANSI_R, optionKey)
+            if hotKeys["read"] == nil, !hotKeys.values.contains(k) {
+                hotKeys["read"] = k
+                d.set(hotKeys.mapValues(\.stored), forKey: "hotKeys") // init 里不会触发 didSet
+            }
+        }
     }
 
     func mode(for bundleID: String?) -> AppMode {

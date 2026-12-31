@@ -56,6 +56,15 @@ final class Host {
             await expect("再按三下恢复原文", "abc")
             await press(kVK_ANSI_E, .maskAlternate)
             await expect("自定义快捷键翻译", "T(abc)")
+
+            text.string = "hi there"
+            text.setSelectedRange(NSRange(location: 0, length: 8))
+            await press(kVK_ANSI_R, .maskAlternate)
+            await expect("看消息不改动原文", "hi there")
+            print("弹窗后输入框还在焦点：", window.isKeyWindow)
+            await typeABC()
+            await spaces()
+            await expect("回复时带上看过的消息", "C(abc)")
         }
     }
 }

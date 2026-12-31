@@ -13,6 +13,8 @@ final class InputReplacer {
     private let pb = NSPasteboard.general
     private var undo = UndoMemory()
     private var busy = false
+    private var context = ChatContext()
+    private let panel = ReadPanel()
 
     /// 三下空格在别的 App 里很常见，不该弹提示，直接忽略
     func triggerBySpaces(target: String) {
@@ -22,13 +24,18 @@ final class InputReplacer {
         trigger(target: target)
     }
 
-    func trigger(target: String) {
+    func trigger(target: String) { perform { try await self.run(target) } }
+
+    /// 看消息：翻译选中的（或刚复制的）文字，弹窗显示，并记作回复时的上下文
+    func read() { perform { try await self.runRead() } }
+
+    private func perform(_ work: @escaping @MainActor () async throws -> String?) {
         guard !busy else { return }
         busy = true
         Task {
             defer { busy = false }
             do {
-                hud.show(try await run(target), for: 1.5)
+                if let done = try await work() { hud.show(done, for: 1.5) } else { hud.hideNow() }
             } catch {
                 settings.addLog("停止：\(error.localizedDescription)")
                 hud.show(error.localizedDescription, for: 4)
@@ -36,7 +43,7 @@ final class InputReplacer {
         }
     }
 
-    private func run(_ target: String) async throws -> String {
+    private func prepare() async throws -> (NSRunningApplication, AppMode, Focus) {
         guard let app = NSWorkspace.shared.frontmostApplication else { throw LLMError("没找到当前窗口") }
         settings.addLog("—— 按下快捷键，当前 App：\(app.bundleIdentifier ?? "未知")")
         let mode = settings.mode(for: app.bundleIdentifier)
@@ -54,8 +61,46 @@ final class InputReplacer {
         guard !focus.secure else { throw LLMError("这是密码框，不处理") }
 
         try await waitForModifiersReleased()
+        return (app, mode, focus)
+    }
+
+    private func runRead() async throws -> String? {
+        let (app, _, _) = try await prepare()
+        let appID = app.bundleIdentifier ?? ""
+        let saved = snapshot()
+        let before = pb.changeCount
+        press(kVK_ANSI_C, .maskCommand)
+        for _ in 0..<12 where pb.changeCount == before { try await pause(50) }
+        let copied = pb.changeCount != before
+        if copied { try await pause(50) }
+        let concealed = (pb.types ?? []).contains(.init("org.nspasteboard.ConcealedType")) // 密码管理软件复制的内容
+        let text = (pb.string(forType: .string) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if copied { restore(saved) }
+        guard !text.isEmpty, !concealed else { throw LLMError("请先选中或复制对方的消息，再按快捷键") }
+        guard text.count <= Self.maxLength else { throw LLMError("有 \(text.count) 个字，太长了，请分段看") }
+        settings.addLog("看消息：\(copied ? "选中" : "剪贴板") \(text.count) 个字")
+
+        let to = LLM.looksChinese(text) ? settings.target : "zh-CN"
+        let out = try await request(text, system: LLM.readSystemPrompt(to: to, context: context.lines(app: appID)))
+        context.addTheirs(text, app: appID)
+        panel.show(translation: out, source: text, fromClipboard: !copied, contextCount: context.lines(app: appID).count) { [weak self] in
+            self?.context.keepLatestOnly()
+        }
+        return nil
+    }
+
+    var contextCount: Int {
+        context.lines(app: NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "").count
+    }
+    func clearContext() { context.clear() }
+
+    private func run(_ target: String) async throws -> String {
+        let (app, mode, focus) = try await prepare()
+        let appID = app.bundleIdentifier ?? ""
+        let refs = context.lines(app: appID).count
+        let note = refs > 0 ? "，参考了 \(refs) 条聊天" : ""
         if mode == .selection || (focus.selected && focus.role != "AXWebArea") {
-            return try await translateSelection(target, in: app)
+            return try await translateSelection(target, in: app, note: note)
         }
         guard FocusCheck.isText(role: focus.role) else { throw LLMError("光标不在输入框里，请先点一下输入框") }
         if let n = focus.length, n > Self.maxLength {
@@ -85,20 +130,26 @@ final class InputReplacer {
         guard source.count <= Self.maxLength else {
             throw LLMError("读到 \(source.count) 个字，超过 \(Self.maxLength) 字，没有翻译。请先点一下输入框再试")
         }
-        let out = try await translate(original, to: target)
+        let out = try await translate(original, to: target, appID)
         try await replace(with: out, expecting: source, in: app)
         undo.remember(original: original, output: out, target: target)
-        settings.addLog("替换成功")
-        return "已翻译成\(LLM.langName(target)) · 再按一次恢复原文"
+        if previous == nil { context.addMine(original, app: appID) }
+        settings.addLog("替换成功\(note)")
+        return "已翻译成\(LLM.langName(target))\(note) · 再按一次恢复原文"
     }
 
-    private func translate(_ text: String, to target: String) async throws -> String {
+    private func translate(_ text: String, to target: String, _ appID: String) async throws -> String {
+        try await request(text, system: LLM.inputSystemPrompt(
+            to: target, style: settings.style, extra: settings.extra, context: context.lines(app: appID)))
+    }
+
+    private func request(_ text: String, system: String) async throws -> String {
         guard !settings.cleanKey.isEmpty else { throw LLMError("还没有填写 DeepSeek API Key，请点菜单栏的「译」打开设置") }
         hud.show("翻译中…", for: nil)
         let started = Date()
         let out = try await LLM.translate(
             text,
-            system: LLM.inputSystemPrompt(to: target, style: settings.style, extra: settings.extra),
+            system: system,
             apiKey: settings.cleanKey, model: settings.model, baseURL: settings.baseURL)
         settings.addLog(String(format: "收到译文 %d 个字，用时 %.1f 秒", out.count, Date().timeIntervalSince(started)))
         return out
@@ -106,7 +157,7 @@ final class InputReplacer {
 
     // MARK: 只翻译选中的文字
 
-    private func translateSelection(_ target: String, in app: NSRunningApplication) async throws -> String {
+    private func translateSelection(_ target: String, in app: NSRunningApplication, note: String) async throws -> String {
         let saved = snapshot()
         let source: String
         do {
@@ -118,7 +169,7 @@ final class InputReplacer {
         }
         settings.addLog("选中了 \(source.count) 个字")
         guard source.count <= Self.maxLength else { throw LLMError("选中了 \(source.count) 个字，超过 \(Self.maxLength) 字，请分段翻译") }
-        let out = try await translate(source, to: target)
+        let out = try await translate(source, to: target, app.bundleIdentifier ?? "")
 
         try await waitForModifiersReleased()
         let saved2 = snapshot()
@@ -137,7 +188,7 @@ final class InputReplacer {
             throw error
         }
         settings.addLog("已粘贴到选中的位置")
-        return "已翻译选中的文字 · 按 ⌘Z 恢复"
+        return "已翻译选中的文字\(note) · 按 ⌘Z 恢复"
     }
 
     private func copySelection(_ app: NSRunningApplication) async throws -> String {

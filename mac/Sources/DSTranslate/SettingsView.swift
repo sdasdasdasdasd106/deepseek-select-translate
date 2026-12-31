@@ -83,8 +83,8 @@ private struct KeysTab: View {
                 Picker("翻译成", selection: $s.target) { ForEach(LLM.langs) { Text($0.name).tag($0.id) } }
             }
             Section("快捷键") {
-                ForEach(LLM.langs) { lang in KeyRow(lang: lang) }
-                Text("点按钮后直接按下想要的组合键。按 Esc 取消。").font(.caption).foregroundStyle(.secondary)
+                ForEach(LLM.actions) { KeyRow(lang: $0) }
+                Text("点按钮后直接按下想要的组合键，按 Esc 取消。「看消息」会翻译你选中或刚复制的消息，之后 15 分钟内在同一个 App 里回复，会参考它来翻译。").font(.caption).foregroundStyle(.secondary)
             }
             Section("快捷键冲突检测") {
                 Button(checking ? "检测中…" : "开始检测", action: check).disabled(checking)
@@ -113,7 +113,7 @@ private struct KeysTab: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack {
                     Text(r.hotKey.name).fontWeight(.medium)
-                    Text(LLM.langName(r.lang)).font(.caption).foregroundStyle(.secondary)
+                    Text(LLM.actionName(r.lang)).font(.caption).foregroundStyle(.secondary)
                 }
                 if r.conflicts.isEmpty && r.notes.isEmpty {
                     Text("没发现冲突").font(.caption).foregroundStyle(.green)
@@ -143,7 +143,7 @@ private struct KeyRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text("翻译成 " + lang.name)
+                Text(LLM.actionName(lang.id))
                 Spacer()
                 Button(recording ? "请按下组合键…" : (s.hotKeys[lang.id]?.name ?? "点这里设置")) {
                     recording ? stop() : start()
@@ -187,8 +187,8 @@ private struct KeyRow: View {
         if Int(e.keyCode) == kVK_Escape { stop(); return }
         let k = HotKey(Int(e.keyCode), HotKeyProbe.carbonModifiers(e.modifierFlags))
         if let problem = k.problem { message = problem; return }
-        if let other = LLM.langs.first(where: { $0.id != lang.id && s.hotKeys[$0.id] == k }) {
-            message = "\(k.name) 已经用来翻译成 \(other.name)"
+        if let other = LLM.actions.first(where: { $0.id != lang.id && s.hotKeys[$0.id] == k }) {
+            message = "\(k.name) 已经用来\(LLM.actionName(other.id))"
             return
         }
         if HotKeyProbe.systemShortcuts().contains(where: { $0.keyCode == k.keyCode && $0.modifiers == k.modifiers }) {
@@ -257,6 +257,11 @@ private struct LogTab: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
             }
+            Button("检测能否自动读取微信聊天") {
+                Task { s.addLog(await ChatReadability.check()) }
+            }
+            .disabled(!s.trusted)
+            Text("先在微信里打开一个聊天。检测只统计控件和字数，不保存也不发送内容。").font(.caption).foregroundStyle(.secondary)
             Button("复制运行记录") {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(s.log.joined(separator: "\n"), forType: .string)

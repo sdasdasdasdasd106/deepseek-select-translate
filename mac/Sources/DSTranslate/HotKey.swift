@@ -48,9 +48,9 @@ struct HotKey: Hashable, Sendable {
         return m
     }()
 
-    /// 每种语言的备选，冲突检测时一起测
+    /// 每个动作的备选，冲突检测时一起测
     static func suggestions(_ lang: String) -> [HotKey] {
-        let key = ["en": kVK_ANSI_E, "ms": kVK_ANSI_M, "zh-CN": kVK_ANSI_C][lang] ?? kVK_ANSI_T
+        let key = ["en": kVK_ANSI_E, "ms": kVK_ANSI_M, "zh-CN": kVK_ANSI_C, "read": kVK_ANSI_R][lang] ?? kVK_ANSI_T
         return [HotKey(key, optionKey), HotKey(key, controlKey | optionKey), HotKey(key, optionKey | shiftKey)]
     }
 }

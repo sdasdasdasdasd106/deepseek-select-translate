@@ -46,6 +46,8 @@ struct SettingsView: View {
             }
             Section("快捷键冲突检测") {
                 Button(checking ? "检测中…" : "开始检测", action: check).disabled(checking)
+                Text("会模拟按一下每个备选快捷键。如果被别的 App 占用，那个 App 的功能可能会弹出来，关掉就行。检测时请不要打字。")
+                    .font(.caption).foregroundStyle(.secondary)
                 if let report {
                     ForEach(report.results) { row($0) }
                     Text(report.footnote).font(.caption).foregroundStyle(.secondary)

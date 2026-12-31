@@ -20,13 +20,20 @@ enum ConflictChecker {
         let candidates = HotKey.main + HotKey.malay
         let combos = candidates.filter(\.isCombo)
 
-        // 查之前先放开自己的快捷键，查完马上恢复
-        let delegate = NSApp.delegate as? AppDelegate
-        delegate?.suspendHotKeys()
-        let taken = Set(combos.filter { HotKeyProbe.takenByOtherApp(keyCode: $0.keyCode, modifiers: $0.modifiers) })
-        delegate?.registerHotKey()
-
+        // 系统快捷键查列表就行，不用实测，免得触发系统功能
         let system = HotKeyProbe.systemShortcuts()
+        func isSystem(_ k: HotKey) -> Bool { system.contains { $0.keyCode == k.keyCode && $0.modifiers == k.modifiers } }
+        func combo(_ k: HotKey) -> HotKeyProbe.Combo { .init(keyCode: k.keyCode, modifiers: k.modifiers) }
+
+        var live: [HotKeyProbe.Combo: HotKeyProbe.Result] = [:]
+        if trusted {
+            // 测之前先放开自己的快捷键，测完马上恢复
+            let delegate = NSApp.delegate as? AppDelegate
+            delegate?.suspendHotKeys()
+            live = await HotKeyProbe.liveTest(combos.filter { !isSystem($0) }.map(combo))
+            delegate?.registerHotKey()
+        }
+
         var menus: [HotKey: [String]] = [:]
         var skipped: [String] = []
         if trusted {
@@ -44,17 +51,21 @@ enum ConflictChecker {
                 }
                 if !wechatOnly { notes.append("现在所有 App 都生效，会和浏览器里的翻译插件同时触发。建议打开「只在微信里生效」") }
             } else {
-                if system.contains(where: { $0.keyCode == k.keyCode && $0.modifiers == k.modifiers }) {
+                if isSystem(k) {
                     conflicts.append("系统快捷键（系统设置 → 键盘 → 键盘快捷键）")
                 }
-                if taken.contains(k) { conflicts.append("另一个 App 的全局快捷键（系统不提供是哪个 App）") }
+                switch live[combo(k)] {
+                case .taken: conflicts.append("被另一个 App 截走了（查不出是哪个 App）")
+                case .untested: notes.append("这次没测成，请让设置窗口保持在最前面再试")
+                case .free, nil: break
+                }
+                if !trusted { notes.append("还没有授权辅助功能，只查了系统快捷键") }
                 conflicts += menus[k] ?? []
             }
             return ConflictResult(hotKey: k, conflicts: conflicts, notes: notes)
         }
 
-        var foot = "能查到：系统快捷键、别的 App 注册的全局快捷键、正在运行的 App 的菜单快捷键。查不到：输入法和用其他方式监听键盘的软件。"
-        if !trusted { foot += "\n还没有授权辅助功能，所以这次没查菜单快捷键。" }
+        var foot = "查了系统快捷键、正在运行的 App 占用的全局快捷键和菜单快捷键。没打开的 App，以及只监听键盘、不截走按键的软件（比如部分输入法）查不到。"
         if !skipped.isEmpty { foot += "\n这些 App 没查完：\(skipped.joined(separator: "、"))" }
         return ConflictReport(results: results, footnote: foot)
     }

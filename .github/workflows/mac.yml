@@ -20,10 +20,15 @@ jobs:
       - name: Test
         working-directory: mac
         run: |
+          swift test
+      - name: Hotkey conflict check
+        working-directory: mac
+        run: |
           swiftc ci/holder.swift -o "$RUNNER_TEMP/holder"
+          swiftc ci/livetest/main.swift Sources/DSCore/HotKeyProbe.swift -o "$RUNNER_TEMP/livetest"
           "$RUNNER_TEMP/holder" &
           sleep 3
-          HOTKEY_HELD=1 swift test
+          "$RUNNER_TEMP/livetest"
           kill %1
       - name: Build
         env:

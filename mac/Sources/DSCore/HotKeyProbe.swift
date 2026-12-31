@@ -1,16 +1,67 @@
+import AppKit
 import Carbon.HIToolbox
 import Foundation
 
-/// 查一个组合键有没有被系统或别的 App 占用。调用前要先注销自己的快捷键，否则会查到自己。
+/// 查组合键有没有被系统或别的 App 占用。
 public enum HotKeyProbe {
-    /// 有没有别的 App 注册了同样的全局快捷键。macOS 不告诉我们是哪个 App。
-    public static func takenByOtherApp(keyCode: Int, modifiers: Int) -> Bool {
-        var ref: EventHotKeyRef?
-        let id = EventHotKeyID(signature: OSType(0x4453_5052), id: 99)
-        let status = RegisterEventHotKey(UInt32(keyCode), UInt32(modifiers), id, GetApplicationEventTarget(),
-                                         OptionBits(kEventHotKeyExclusive), &ref)
-        if let ref { UnregisterEventHotKey(ref) }
-        return status == OSStatus(eventHotKeyExistsErr)
+    public struct Combo: Hashable {
+        public let keyCode: Int, modifiers: Int
+        public init(keyCode: Int, modifiers: Int) { (self.keyCode, self.modifiers) = (keyCode, modifiers) }
+    }
+    public enum Result { case free, taken, untested }
+
+    /// 实测：对着自己的窗口模拟按一下。自己的窗口收不到，就说明按键被别的 App 截走了。
+    /// macOS 没有接口能直接查别的 App 注册了什么。独占方式注册（kEventHotKeyExclusive）实测也发现不了。
+    /// 调用前要先注销自己的快捷键，而且自己的窗口要在最前面。需要辅助功能授权。
+    @MainActor
+    public static func liveTest(_ combos: [Combo]) async -> [Combo: Result] {
+        var seen: Combo?
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { e in
+            if e.type == .keyDown { seen = Combo(keyCode: Int(e.keyCode), modifiers: carbonModifiers(e.modifierFlags)) }
+            return nil // 测试期间的按键不要打进输入框
+        }
+        defer { if let monitor { NSEvent.removeMonitor(monitor) } }
+
+        func received(_ c: Combo) async -> Bool {
+            seen = nil
+            post(c)
+            for _ in 0..<15 {
+                try? await Task.sleep(nanoseconds: 20_000_000)
+                if seen == c { return true }
+            }
+            return false
+        }
+        // 没人会用的键，用来确认这时候窗口确实收得到模拟按键
+        let control = Combo(keyCode: kVK_F19, modifiers: controlKey | optionKey | shiftKey)
+        var out: [Combo: Result] = [:]
+        for c in combos {
+            if !NSApp.isActive {
+                NSApp.activate(ignoringOtherApps: true)
+                try? await Task.sleep(nanoseconds: 300_000_000)
+            }
+            guard await received(control) else { out[c] = .untested; continue }
+            out[c] = await received(c) ? .free : .taken
+        }
+        return out
+    }
+
+    private static func post(_ c: Combo) {
+        var flags: CGEventFlags = []
+        if c.modifiers & cmdKey != 0 { flags.insert(.maskCommand) }
+        if c.modifiers & optionKey != 0 { flags.insert(.maskAlternate) }
+        if c.modifiers & controlKey != 0 { flags.insert(.maskControl) }
+        if c.modifiers & shiftKey != 0 { flags.insert(.maskShift) }
+        let src = CGEventSource(stateID: .privateState)
+        for down in [true, false] {
+            let e = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(c.keyCode), keyDown: down)
+            e?.flags = flags
+            e?.post(tap: .cghidEventTap)
+        }
+    }
+
+    static func carbonModifiers(_ f: NSEvent.ModifierFlags) -> Int {
+        (f.contains(.command) ? cmdKey : 0) | (f.contains(.option) ? optionKey : 0)
+            | (f.contains(.control) ? controlKey : 0) | (f.contains(.shift) ? shiftKey : 0)
     }
 
     /// 「系统设置 → 键盘 → 键盘快捷键」里已启用的快捷键

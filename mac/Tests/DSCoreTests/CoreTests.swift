@@ -47,6 +47,21 @@ final class CoreTests: XCTestCase {
         XCTAssertFalse(t.press(isSpace: true, at: 2.0)) // 隔太久，重新数
     }
 
+    func testStripTriggerSpaces() {
+        XCTAssertEqual(stripTriggerSpaces("abc.  "), "abc")
+        XCTAssertEqual(stripTriggerSpaces("你好。 "), "你好")
+        XCTAssertEqual(stripTriggerSpaces("abc.   "), "abc.")
+        XCTAssertEqual(stripTriggerSpaces("abc   "), "abc")
+        XCTAssertEqual(stripTriggerSpaces("等等..  "), "等等..")
+        XCTAssertEqual(stripTriggerSpaces("abc."), "abc.")
+    }
+
+    func testWorthReading() {
+        XCTAssertTrue(worthReading("boleh hantar esok?"))
+        XCTAssertFalse(worthReading("明天可以送吗 ok"))
+        XCTAssertFalse(worthReading("12:30"))
+    }
+
     func testUndoWithSpaces() {
         var u = UndoMemory()
         u.remember(original: "你好", output: "Hello", target: "en")

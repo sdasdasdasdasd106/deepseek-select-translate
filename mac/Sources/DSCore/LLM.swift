@@ -137,6 +137,21 @@ func dropPeriod(_ s: String) -> String {
     return t.hasSuffix(".") || t.hasSuffix("。") ? String(t.dropLast()) : t
 }
 
+/// 去掉触发用的空格。macOS 的「连按两下空格插入句号」会把 "abc" 加三下空格变成 "abc.  "：
+/// 句号后只剩一两个空格，说明句号是系统加的，一起去掉；自己打的句号后面会有三个空格。
+public func stripTriggerSpaces(_ raw: String) -> String {
+    let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    let tail = raw.reversed().prefix { $0 == " " || $0 == "\u{00A0}" }.count
+    guard (1...2).contains(tail), let last = text.last, last == "." || last == "。" else { return text }
+    let cut = String(text.dropLast())
+    return cut.isEmpty || cut.hasSuffix(".") || cut.hasSuffix("。") ? text : cut
+}
+
+/// 划词翻译只处理外文：至少两个字母，而且不是以中文为主
+public func worthReading(_ text: String) -> Bool {
+    text.unicodeScalars.filter { $0.properties.isAlphabetic }.count >= 2 && !LLM.looksChinese(text)
+}
+
 /// 识别连按三下空格。中文输入法选词也用空格，可能会多按一下，所以停下来以后才算数。
 public struct TripleSpace {
     public static let maxGap = 0.45
@@ -165,5 +180,7 @@ public struct UndoMemory {
               !sameText(original, output) else { return nil }
         return (original, target)
     }
+    /// 选中的是不是自己刚翻好的译文
+    public func isOutput(_ text: String) -> Bool { !output.isEmpty && normalized(output).contains(normalized(text)) }
     public mutating func clear() { self = UndoMemory() }
 }

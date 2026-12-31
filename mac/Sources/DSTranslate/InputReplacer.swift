@@ -21,13 +21,41 @@ final class InputReplacer {
         guard let app = NSWorkspace.shared.frontmostApplication, settings.mode(for: app.bundleIdentifier) == .whole else { return }
         let focus = focused(app)
         guard FocusCheck.isText(role: focus.role), !focus.secure else { return }
-        trigger(target: target)
+        perform { try await self.run(target, bySpaces: true) }
     }
 
     func trigger(target: String) { perform { try await self.run(target) } }
 
     /// 看消息：翻译选中的（或刚复制的）文字，弹窗显示，并记作回复时的上下文
     func read() { perform { try await self.runRead() } }
+
+    /// 划词：选中就翻译。没选到外文、或者选的是自己输入框里的字，就什么都不做
+    func readSelection(in app: NSRunningApplication) {
+        guard !busy, settings.autoRead != .off, !settings.cleanKey.isEmpty, !IsSecureEventInputEnabled() else { return }
+        switch settings.mode(for: app.bundleIdentifier) {
+        case .whole: break
+        case .selection: guard settings.autoRead == .all else { return }
+        case .off: return
+        }
+        let focus = focused(app)
+        guard !focus.secure, !focus.editable else { return }
+        perform {
+            let saved = self.snapshot(), before = self.pb.changeCount
+            self.press(kVK_ANSI_C, .maskCommand)
+            for _ in 0..<8 where self.pb.changeCount == before { try await self.pause(50) }
+            guard self.pb.changeCount != before else { return nil }
+            try await self.pause(50)
+            let isFile = (self.pb.types ?? []).contains(.fileURL)
+            let text = (self.pb.string(forType: .string) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            self.restore(saved)
+            guard !isFile, text.count <= Self.maxLength, worthReading(text), !self.undo.isOutput(text) else { return nil }
+            self.settings.addLog("划词：\(text.count) 个字，\(app.bundleIdentifier ?? "未知")")
+            try await self.showReading(text, in: app, fromClipboard: false)
+            return nil
+        }
+    }
+
+    func closePanel() { panel.close() }
 
     private func perform(_ work: @escaping @MainActor () async throws -> String?) {
         guard !busy else { return }
@@ -66,7 +94,6 @@ final class InputReplacer {
 
     private func runRead() async throws -> String? {
         let (app, _, _) = try await prepare()
-        let appID = app.bundleIdentifier ?? ""
         let saved = snapshot()
         let before = pb.changeCount
         press(kVK_ANSI_C, .maskCommand)
@@ -80,13 +107,18 @@ final class InputReplacer {
         guard text.count <= Self.maxLength else { throw LLMError("有 \(text.count) 个字，太长了，请分段看") }
         settings.addLog("看消息：\(copied ? "选中" : "剪贴板") \(text.count) 个字")
 
+        try await showReading(text, in: app, fromClipboard: !copied)
+        return nil
+    }
+
+    private func showReading(_ text: String, in app: NSRunningApplication, fromClipboard: Bool) async throws {
+        let appID = app.bundleIdentifier ?? ""
         let to = LLM.looksChinese(text) ? settings.target : "zh-CN"
         let out = try await request(text, system: LLM.readSystemPrompt(to: to, context: context.lines(app: appID)))
         context.addTheirs(text, app: appID)
-        panel.show(translation: out, source: text, fromClipboard: !copied, contextCount: context.lines(app: appID).count) { [weak self] in
+        panel.show(translation: out, source: text, fromClipboard: fromClipboard, contextCount: context.lines(app: appID).count) { [weak self] in
             self?.context.keepLatestOnly()
         }
-        return nil
     }
 
     var contextCount: Int {
@@ -94,7 +126,7 @@ final class InputReplacer {
     }
     func clearContext() { context.clear() }
 
-    private func run(_ target: String) async throws -> String {
+    private func run(_ target: String, bySpaces: Bool = false) async throws -> String {
         let (app, mode, focus) = try await prepare()
         let appID = app.bundleIdentifier ?? ""
         let refs = context.lines(app: appID).count
@@ -107,9 +139,11 @@ final class InputReplacer {
             throw LLMError("输入框里有 \(n) 个字，太长了。请选中要翻译的部分再按快捷键")
         }
         let saved = snapshot()
-        let source: String
+        let source: String, typed: String
         do {
-            source = try await readInput(app).trimmingCharacters(in: .whitespacesAndNewlines)
+            let raw = try await readInput(app)
+            typed = raw
+            source = bySpaces ? stripTriggerSpaces(raw) : raw.trimmingCharacters(in: .whitespacesAndNewlines)
             restore(saved)
         } catch {
             restore(saved)
@@ -120,7 +154,7 @@ final class InputReplacer {
         // 框里还是刚翻好的译文：同一种语言就恢复原文，换了语言就从原文重新翻
         let previous = undo.original(for: source)
         if let previous, previous.target == target {
-            try await replace(with: previous.text, expecting: source, in: app)
+            try await replace(with: previous.text, expecting: typed, in: app)
             undo.clear()
             settings.addLog("已恢复原文")
             return "已恢复原文"
@@ -131,7 +165,7 @@ final class InputReplacer {
             throw LLMError("读到 \(source.count) 个字，超过 \(Self.maxLength) 字，没有翻译。请先点一下输入框再试")
         }
         let out = try await translate(original, to: target, appID)
-        try await replace(with: out, expecting: source, in: app)
+        try await replace(with: out, expecting: typed, in: app)
         undo.remember(original: original, output: out, target: target)
         if previous == nil { context.addMine(original, app: appID) }
         settings.addLog("替换成功\(note)")
@@ -280,7 +314,8 @@ final class InputReplacer {
         let src = CGEventSource(stateID: .privateState)
         for down in [true, false] {
             let e = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(key), keyDown: down)
-            e?.flags = flags
+            // 松开时不带修饰键，否则系统会以为 ⌘ 一直按着
+            e?.flags = down ? flags : []
             e?.post(tap: .cghidEventTap)
         }
     }
@@ -328,6 +363,7 @@ final class InputReplacer {
         var role: String?
         var secure = false
         var selected = false
+        var editable = false
         var length: Int?
     }
 
@@ -342,9 +378,12 @@ final class InputReplacer {
         guard let v = get(el, kAXFocusedUIElementAttribute), CFGetTypeID(v) == AXUIElementGetTypeID() else { return Focus() }
         let f = v as! AXUIElement
         AXUIElementSetMessagingTimeout(f, 0.3)
+        var canSet = DarwinBoolean(false)
+        AXUIElementIsAttributeSettable(f, kAXValueAttribute as CFString, &canSet)
         return Focus(role: get(f, kAXRoleAttribute) as? String,
                      secure: get(f, kAXSubroleAttribute) as? String == kAXSecureTextFieldSubrole,
                      selected: !((get(f, kAXSelectedTextAttribute) as? String) ?? "").isEmpty,
+                     editable: canSet.boolValue,
                      length: get(f, kAXNumberOfCharactersAttribute) as? Int)
     }
 }

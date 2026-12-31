@@ -82,6 +82,11 @@ private struct KeysTab: View {
                 Toggle("打完字连按三下空格翻译", isOn: $s.tripleSpace)
                 Picker("翻译成", selection: $s.target) { ForEach(LLM.langs) { Text($0.name).tag($0.id) } }
             }
+            Section("看消息") {
+                Picker("划词后直接弹出译文", selection: $s.autoRead) { ForEach(AutoRead.allCases) { Text($0.name).tag($0) } }
+                Text("用鼠标选中外文就翻译成中文，选中中文不会弹。选中的文字会发给 DeepSeek。点别的地方弹窗就关闭。")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("快捷键") {
                 ForEach(LLM.actions) { KeyRow(lang: $0) }
                 Text("点按钮后直接按下想要的组合键，按 Esc 取消。「看消息」会翻译你选中或刚复制的消息，之后 15 分钟内在同一个 App 里回复，会参考它来翻译。").font(.caption).foregroundStyle(.secondary)

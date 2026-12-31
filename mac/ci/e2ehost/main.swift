@@ -12,9 +12,13 @@ final class Host {
 
     func press(_ key: Int, _ flags: CGEventFlags = []) async {
         let src = CGEventSource(stateID: .privateState)
-        for down in [true, false] {
-            let e = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(key), keyDown: down)
-            e?.flags = flags
+        // 像真人一样先按下 ⌥，最后松开
+        let option = flags.contains(.maskAlternate)
+        var steps: [(Int, Bool, CGEventFlags)] = [(key, true, flags), (key, false, flags)]
+        if option { steps = [(kVK_Option, true, flags)] + steps + [(kVK_Option, false, [])] }
+        for (k, down, f) in steps {
+            let e = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(k), keyDown: down)
+            e?.flags = f
             e?.post(tap: .cghidEventTap)
         }
         try? await Task.sleep(nanoseconds: 100_000_000)
@@ -23,6 +27,20 @@ final class Host {
     func typeABC() async {
         text.string = ""
         for k in [kVK_ANSI_A, kVK_ANSI_B, kVK_ANSI_C] { await press(k) }
+    }
+
+    func drag() async {
+        let origin = window.convertPoint(toScreen: text.convert(NSPoint(x: 6, y: 8), to: nil))
+        let top = NSScreen.screens[0].frame.height
+        func post(_ type: CGEventType, _ dx: CGFloat) async {
+            CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: origin.x + dx, y: top - origin.y),
+                    mouseButton: .left)?.post(tap: .cghidEventTap)
+            try? await Task.sleep(nanoseconds: 60_000_000)
+        }
+        await post(.mouseMoved, 0)
+        await post(.leftMouseDown, 0)
+        for dx in stride(from: CGFloat(10), through: 200, by: 38) { await post(.leftMouseDragged, dx) }
+        await post(.leftMouseUp, 200)
     }
 
     func spaces() async { for _ in 0..<3 { await press(kVK_Space) } }
@@ -44,10 +62,18 @@ final class Host {
             text.setSelectedRange(NSRange(location: 6, length: 5))
             await press(kVK_ANSI_E, .maskAlternate)
             await expect("只翻译选中的文字", "hello T(world)")
+            text.string = "hi there"
+            text.setSelectedRange(NSRange(location: 0, length: 8))
+            await press(kVK_ANSI_R, .maskAlternate)
+            await expect("看消息不改动原文", "hi there")
+            text.string = "hello world"
+            text.setSelectedRange(NSRange(location: 6, length: 5))
+            await press(kVK_ANSI_E, .maskAlternate)
+            await expect("翻译时带上看过的消息", "hello C(world)")
             await typeABC()
             await spaces()
             try? await Task.sleep(nanoseconds: 2_000_000_000)
-            await expect("这种 App 里三下空格不触发", "abc   ")
+            await expect("这种 App 里三下空格不触发", "abc.  ") // 句号是系统的「连按两下空格」加的
         } else {
             await typeABC()
             await spaces()
@@ -57,14 +83,16 @@ final class Host {
             await press(kVK_ANSI_E, .maskAlternate)
             await expect("自定义快捷键翻译", "T(abc)")
 
-            text.string = "hi there"
-            text.setSelectedRange(NSRange(location: 0, length: 8))
-            await press(kVK_ANSI_R, .maskAlternate)
-            await expect("看消息不改动原文", "hi there")
-            print("弹窗后输入框还在焦点：", window.isKeyWindow)
+            // 划词：在只读文字上拖选
+            text.string = "hi there my friend"
+            text.isEditable = false
+            await drag()
+            await expect("划词不改动原文", "hi there my friend")
+            print("选中了：「\((text.string as NSString).substring(with: text.selectedRange()))」 弹窗后输入框还在焦点：", window.isKeyWindow)
+            text.isEditable = true
             await typeABC()
             await spaces()
-            await expect("回复时带上看过的消息", "C(abc)")
+            await expect("回复时带上划过的消息", "C(abc)")
         }
     }
 }

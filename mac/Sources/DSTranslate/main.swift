@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var spaces = TripleSpace()
     private var pendingSpaces: Task<Void, Never>?
     private var typedIn: pid_t?
+    private let selection = SelectionWatcher()
     private let appItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let contextItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
 
@@ -42,6 +43,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.menu = menu
         statusItem = item
 
+        selection.onSelect = { [weak self] app in self?.replacer.readSelection(in: app) }
+        selection.onMouseDown = { [weak self] in self?.replacer.closePanel() }
         installHotKeyHandler()
         registerHotKey()
         settings.onHotKeyChange = { [weak self] in self?.registerHotKey() }
@@ -170,6 +173,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func registerHotKey() {
         suspendHotKeys()
         updateSpaceMonitor()
+        selection.update(enabled: settings.trusted && settings.autoRead != .off)
         var failed: Set<HotKey> = []
         for (n, lang) in LLM.actions.enumerated() {
             guard let k = settings.hotKeys[lang.id] else { continue }

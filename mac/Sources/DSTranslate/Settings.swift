@@ -4,13 +4,12 @@ import Foundation
 
 /// 划词后自动翻译的范围
 enum AutoRead: String, CaseIterable, Identifiable {
-    case chat, all, off
+    case chat, all
     var id: String { rawValue }
     var name: String {
         switch self {
         case .chat: return "微信等聊天软件"
         case .all: return "所有启用的 App"
-        case .off: return "关闭"
         }
     }
 }
@@ -32,7 +31,8 @@ final class Settings: ObservableObject {
     /// 用户改过的 App：包名 → AppMode
     @Published var appModes: [String: String] { didSet { d.set(appModes, forKey: "appModes") } }
     @Published var tripleSpace: Bool { didSet { d.set(tripleSpace, forKey: "tripleSpace"); onHotKeyChange?() } }
-    @Published var autoRead: AutoRead { didSet { d.set(autoRead.rawValue, forKey: "autoRead"); onHotKeyChange?() } }
+    @Published var autoReadOn: Bool { didSet { d.set(autoReadOn, forKey: "autoReadOn"); onHotKeyChange?() } }
+    @Published var autoRead: AutoRead { didSet { d.set(autoRead.rawValue, forKey: "autoRead") } }
     /// 动作 → 快捷键
     @Published var hotKeys: [String: HotKey] {
         didSet { d.set(hotKeys.mapValues(\.stored), forKey: "hotKeys"); onHotKeyChange?() }
@@ -57,6 +57,7 @@ final class Settings: ObservableObject {
         style = d.string(forKey: "style") ?? "natural"
         extra = d.string(forKey: "extra") ?? ""
         wechatOnly = d.bool(forKey: "onlyWeChat")
+        autoReadOn = d.object(forKey: "autoReadOn") as? Bool ?? true
         autoRead = d.string(forKey: "autoRead").flatMap(AutoRead.init) ?? .chat
         appModes = d.dictionary(forKey: "appModes") as? [String: String] ?? [:]
         let oldMain = d.string(forKey: "hotKey") // 旧版只有一个主快捷键

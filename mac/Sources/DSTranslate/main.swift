@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var typedIn: pid_t?
     private let selection = SelectionWatcher()
     private let appItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let autoReadItem = NSMenuItem(title: "划词直接翻译", action: nil, keyEquivalent: "")
     private let contextItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -32,6 +33,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             li.representedObject = lang.id
         }
         menu.addItem(.separator())
+        autoReadItem.target = self
+        autoReadItem.action = #selector(toggleAutoRead)
+        menu.addItem(autoReadItem)
         menu.addItem(appItem)
         contextItem.target = self
         contextItem.action = #selector(clearContext)
@@ -81,6 +85,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let id = sender.representedObject as? String { settings.target = id }
     }
 
+    @objc private func toggleAutoRead() { settings.autoReadOn.toggle() }
+
     @objc private func clearContext() { replacer.clearContext() }
 
     @objc private func pickMode(_ sender: NSMenuItem) {
@@ -92,6 +98,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for item in menu.items {
             if let id = item.representedObject as? String { item.state = id == settings.target ? .on : .off }
         }
+        autoReadItem.state = settings.autoReadOn ? .on : .off
         let refs = replacer.contextCount
         contextItem.isHidden = refs == 0
         contextItem.title = "清空聊天上下文（\(refs) 条）"
@@ -173,7 +180,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func registerHotKey() {
         suspendHotKeys()
         updateSpaceMonitor()
-        selection.update(enabled: settings.trusted && settings.autoRead != .off)
+        selection.update(enabled: settings.trusted && settings.autoReadOn)
         var failed: Set<HotKey> = []
         for (n, lang) in LLM.actions.enumerated() {
             guard let k = settings.hotKeys[lang.id] else { continue }

@@ -31,7 +31,7 @@ final class InputReplacer {
 
     /// 划词：选中就翻译。没选到外文、或者选的是自己输入框里的字，就什么都不做
     func readSelection(in app: NSRunningApplication) {
-        guard !busy, settings.autoRead != .off, !settings.cleanKey.isEmpty, !IsSecureEventInputEnabled() else { return }
+        guard !busy, settings.autoReadOn, !settings.cleanKey.isEmpty, !IsSecureEventInputEnabled() else { return }
         switch settings.mode(for: app.bundleIdentifier) {
         case .whole: break
         case .selection: guard settings.autoRead == .all else { return }

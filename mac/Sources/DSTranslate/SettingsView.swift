@@ -83,8 +83,11 @@ private struct KeysTab: View {
                 Picker("翻译成", selection: $s.target) { ForEach(LLM.langs) { Text($0.name).tag($0.id) } }
             }
             Section("看消息") {
-                Picker("划词后直接弹出译文", selection: $s.autoRead) { ForEach(AutoRead.allCases) { Text($0.name).tag($0) } }
-                Text("用鼠标选中外文就翻译成中文，选中中文不会弹。选中的文字会发给 DeepSeek。点别的地方弹窗就关闭。")
+                Toggle("划词直接翻译", isOn: $s.autoReadOn)
+                if s.autoReadOn {
+                    Picker("在哪里生效", selection: $s.autoRead) { ForEach(AutoRead.allCases) { Text($0.name).tag($0) } }
+                }
+                Text("用鼠标选中外文就翻译成中文，选中中文不会弹。选中的文字会发给 DeepSeek。点别的地方弹窗就关闭。关掉后，仍然可以用下面「看消息」的快捷键。")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("快捷键") {
